@@ -20,7 +20,7 @@ And along the way, make good friends. Surround yourself with people who inspire 
 
 Dream big, stay grounded, be kind, and never stop growing. Make the most of your time at KNIT, because college is not just about the degree you earn, but also about the person you become along the way.`,
     name: "Anshika Shukla",
-    role: "'25 batch",
+    role: "'25 Secretary",
     image: "/testimonials/anshika.jpg",
     imagePosition: "center 28%",
   },
