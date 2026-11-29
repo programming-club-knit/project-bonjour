@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ClipboardList,
   QrCode,
+  Award,
   Mail,
   ImageIcon,
   Users,
@@ -16,6 +17,7 @@ import {
   Trophy,
   PenLine,
   UserCog,
+  Settings,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -29,6 +31,7 @@ export type DashboardTab =
   | "events"
   | "registrations"
   | "attendance"
+  | "certificates"
   | "mails"
   | "media"
   | "projects"
@@ -36,6 +39,7 @@ export type DashboardTab =
   | "users"
   | "advisors"
   | "leaderboard"
+  | "configuration"
   | "profile";
 
 interface TabConfig {
@@ -55,6 +59,7 @@ export const DASHBOARD_TABS: TabConfig[] = [
   { id: "events", label: "Events", href: "/dashboard/events", icon: CalendarDays, roles: ALL },
   { id: "registrations", label: "Registrations", href: "/dashboard/registrations", icon: ClipboardList, roles: STAFF },
   { id: "attendance", label: "Attendance", href: "/dashboard/attendance", icon: QrCode, roles: STAFF },
+  { id: "certificates", label: "Certificates", href: "/dashboard/certificates", icon: Award, roles: STAFF },
   { id: "mails", label: "Mail Management", href: "/dashboard/mail", icon: Mail, roles: STAFF },
   { id: "media", label: "Media", href: "/dashboard/media", icon: ImageIcon, roles: ALL },
   { id: "projects", label: "Projects", href: "/dashboard/projects", icon: FolderGit2, roles: STAFF },
@@ -62,6 +67,7 @@ export const DASHBOARD_TABS: TabConfig[] = [
   { id: "users", label: "Users", href: "/dashboard/users", icon: Users, roles: ["admin"] },
   { id: "advisors", label: "Faculty Advisors", href: "/dashboard/advisors", icon: GraduationCap, roles: ["admin"] },
   { id: "leaderboard", label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy, roles: STAFF },
+  { id: "configuration", label: "Configuration", href: "/dashboard/configuration", icon: Settings, roles: ["admin"] },
   { id: "profile", label: "My Profile", href: "/dashboard/profile", icon: UserCog, roles: ALL },
 ];
 

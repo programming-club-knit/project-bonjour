@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, FileText, Info, Loader2, Mail, Send, Trophy } from "lucide-react";
 import type { EmailStatus, EmailType, MailLogRow, MailSummary, PageInfo } from "@/lib/types/admin";
 import PillTabs from "@/components/dashboard/PillTabs";
@@ -65,6 +66,8 @@ interface AdminMailViewProps {
   statusFilter: MailStatusFilter;
   onStatusFilterChange: (filter: MailStatusFilter) => void;
   onPageChange: (page: number) => void;
+  resendingId?: string | null;
+  onResend?: (log: MailLogRow) => void;
 }
 
 export default function AdminMailView({
@@ -79,6 +82,8 @@ export default function AdminMailView({
   statusFilter,
   onStatusFilterChange,
   onPageChange,
+  resendingId,
+  onResend,
 }: AdminMailViewProps) {
   // Results emails only exist for a few events; hide the card when there are none.
   const cards = CARDS.filter(
@@ -112,13 +117,19 @@ export default function AdminMailView({
         })}
       </div>
 
-      {/* Sending is intentionally not wired up yet */}
-      <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-neutral-400">
-        <Info className="w-4 h-4 shrink-0 mt-0.5 text-neutral-300" />
-        <p>
-          Sending participation emails, certificates and resends isn&apos;t connected yet, so this page
-          only shows delivery logs. Nothing here emails anyone.
-        </p>
+      {/* Certificate sending lives in Certificate Studio; general broadcasts are not wired up yet */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-neutral-400">
+        <div className="flex items-start gap-3">
+          <Info className="w-4 h-4 shrink-0 mt-0.5 text-neutral-300" />
+          <p>
+            Delivery logs for all event emails appear here. To generate and email personalized PDF
+            certificates, use the{" "}
+            <Link href="/dashboard/certificates" className="text-lime-300 underline hover:text-lime-200">
+              Certificate Studio
+            </Link>
+            .
+          </p>
+        </div>
       </div>
 
       {/* Filters */}
@@ -180,16 +191,24 @@ export default function AdminMailView({
                       {when ? DATE.format(new Date(when)) : "—"}
                     </td>
                     <td className="py-3.5 pl-4 text-right">
-                      {log.status === "failed" && (
-                        <button
-                          type="button"
-                          disabled
-                          title="Sending isn't connected yet"
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-white/5 border border-white/10 opacity-40 cursor-not-allowed"
-                        >
-                          Resend
-                        </button>
-                      )}
+                      {log.status === "failed" &&
+                        (log.emailType === "certificate" ? (
+                          <Link
+                            href="/dashboard/certificates"
+                            className="inline-block px-3 py-1.5 rounded-lg text-xs font-medium text-lime-300 bg-lime-400/10 border border-lime-400/20 hover:bg-lime-400/20 transition-colors"
+                          >
+                            Retry in Studio
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!onResend || resendingId === log.id}
+                            onClick={() => onResend?.(log)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-white/10 border border-white/15 hover:bg-white/20 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            {resendingId === log.id ? "Sending…" : "Resend"}
+                          </button>
+                        ))}
                     </td>
                   </tr>
                 );

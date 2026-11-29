@@ -14,6 +14,10 @@ import {
   type Answers,
   type Person,
 } from "@/lib/server/registration";
+import { interpolateTemplate } from "@/lib/certificates/types";
+import { getMailTemplates, getResolvedMailConfig } from "@/lib/server/mail-config";
+import { getMailerStatus, sendMail } from "@/lib/server/mailer";
+import { EmailLog } from "@/models/EmailLog";
 import { Event } from "@/models/Event";
 import { EventRegistration } from "@/models/EventRegistration";
 
@@ -214,7 +218,85 @@ export async function POST(request: Request, { params }: Context) {
     // The public pages show registration counts and spots left.
     revalidateTag(EVENTS_TAG, "max");
 
-    // A confirmation email goes out through the mail queue (planned, phase 2).
+    // Send confirmation email (best-effort) if a mail provider is configured and enabled.
+    try {
+      const [mailStatus, mailConfig, templates] = await Promise.all([
+        getMailerStatus(),
+        getResolvedMailConfig(),
+        getMailTemplates(),
+      ]);
+      if (mailStatus.configured && mailConfig.sendRegistrationEmails) {
+        const recipients: { name: string; email: string }[] =
+          registration.type === "team"
+            ? (registration.participants ?? []).map((p) => ({
+                name: p.name,
+                email: p.email,
+              }))
+            : registration.email
+              ? [{ name: registration.name || "Participant", email: registration.email }]
+              : [];
+
+        const eventDate = event.date
+          ? new Intl.DateTimeFormat("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }).format(new Date(event.date))
+          : "TBA";
+
+        await Promise.allSettled(
+          recipients.map(async (r) => {
+            if (!r.email) return;
+            const teamName =
+              registration.type === "team" && registration.name ? registration.name : "";
+            const teamLine = teamName ? `\nTeam: ${teamName}` : "";
+            const data = {
+              name: r.name,
+              eventTitle: event.title,
+              registrationId: registration.registrationId ?? "",
+              teamName,
+              teamLine,
+              eventDate,
+              venue: event.venue || "Campus",
+            };
+            const subject = interpolateTemplate(templates.registrationSubject, data).trim();
+            const body = interpolateTemplate(templates.registrationBody, data).trim();
+            try {
+              await sendMail({
+                to: r.email,
+                toName: r.name,
+                subject: subject || `Registration Confirmed: ${event.title}`,
+                text: body,
+              });
+              await EmailLog.create({
+                eventId: event._id,
+                registrationId: registration._id,
+                emailType: "registration",
+                recipientEmail: r.email,
+                recipientName: r.name,
+                status: "sent",
+                sentAt: new Date(),
+              });
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : "Failed to send confirmation.";
+              await EmailLog.create({
+                eventId: event._id,
+                registrationId: registration._id,
+                emailType: "registration",
+                recipientEmail: r.email,
+                recipientName: r.name,
+                status: "failed",
+                failedAt: new Date(),
+                errorMessage: msg.slice(0, 500),
+              }).catch(() => null);
+            }
+          })
+        );
+      }
+    } catch {
+      // Never block registration if mail config check fails.
+    }
+
     return NextResponse.json(
       {
         success: true,
