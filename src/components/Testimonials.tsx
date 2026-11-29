@@ -62,7 +62,7 @@ export default function Testimonials({ page = false }: { page?: boolean }) {
           </div>
         </Reveal>
 
-        <div className={`mt-12 grid grid-cols-1 gap-6 sm:gap-8 ${columns}`}>
+        <div className={`mt-12 grid grid-cols-1 gap-6 sm:gap-8 ${columns} [grid-auto-rows:1fr]`}>
           {testimonials.map((item, i) => (
             <Reveal key={item.id} className="h-full" delay={(i % stagger) * 0.1}>
               <TestimonialCard item={item} />
