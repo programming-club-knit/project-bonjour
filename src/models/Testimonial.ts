@@ -7,6 +7,7 @@ const testimonialSchema = new Schema(
     quote: { type: String, required: true },
     name: { type: String, required: true },
     designation: { type: String, default: "" },
+    companyName: { type: String, default: "" },
     imageUrl: { type: String, default: "" },
     imageStorage: { type: String, enum: ["url", "mongodb"], default: "url" },
     imageData: Buffer,

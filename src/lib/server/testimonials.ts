@@ -16,9 +16,10 @@ type TestimonialRecord = TestimonialDoc & {
 };
 
 export const testimonialInputSchema = z.object({
-  quote: text(1000).min(1, "A testimonial quote is required."),
+  quote: text(3500).min(1, "A testimonial quote is required."),
   name: text(100).min(1, "A name is required."),
   designation: text(150).default(""),
+  companyName: text(150).default(""),
   imageUrl: optionalUrl.default(""),
   imageStorage: z.enum(["url", "mongodb"]).default("url"),
   published: z.boolean().default(false),
@@ -59,6 +60,7 @@ export async function parseTestimonialRequest(request: Request): Promise<
     quote: formData.get("quote"),
     name: formData.get("name"),
     designation: formData.get("designation"),
+    companyName: formData.get("companyName"),
     imageUrl: formData.get("imageUrl"),
     imageStorage: formData.get("imageStorage"),
     published: formData.get("published") === "true",
@@ -99,6 +101,7 @@ export function inputToTestimonialDoc(input: z.output<typeof testimonialInputSch
     quote: input.quote,
     name: input.name,
     designation: input.designation,
+    companyName: input.companyName,
     imageUrl: input.imageStorage === "url" ? input.imageUrl || "" : "",
     imageStorage: input.imageStorage,
     published: input.published,
@@ -113,6 +116,7 @@ export function toAdminTestimonial(
     quote: testimonial.quote,
     name: testimonial.name,
     designation: testimonial.designation ?? "",
+    companyName: testimonial.companyName ?? "",
     imageUrl:
       testimonial.imageStorage === "mongodb"
         ? `/api/testimonials/${testimonial._id.toString()}/image`

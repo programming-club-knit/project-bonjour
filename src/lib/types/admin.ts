@@ -135,6 +135,7 @@ export interface AdminTestimonial {
   quote: string;
   name: string;
   designation: string;
+  companyName: string;
   imageUrl: string;
   imageStorage: TestimonialImageStorage;
   published: boolean;

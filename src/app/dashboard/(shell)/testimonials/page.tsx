@@ -11,7 +11,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { api, errorMessage } from "@/lib/api-client";
+import { api, detailedErrorMessage, errorMessage } from "@/lib/api-client";
 import {
   MAX_IMAGE_MB,
   uploadImage,
@@ -46,6 +46,7 @@ function TestimonialForm({
 }) {
   const [name, setName] = useState(testimonial?.name ?? "");
   const [designation, setDesignation] = useState(testimonial?.designation ?? "");
+  const [companyName, setCompanyName] = useState(testimonial?.companyName ?? "");
   const [quote, setQuote] = useState(testimonial?.quote ?? "");
   const [imageStorage, setImageStorage] = useState<TestimonialImageStorage>(
     testimonial?.imageStorage ?? "url"
@@ -68,7 +69,7 @@ function TestimonialForm({
     setSaving(true);
     setFormError(null);
     const failure = await onSave(
-      { name, designation, quote, imageUrl, imageStorage, published },
+      { name, designation, companyName, quote, imageUrl, imageStorage, published },
       testimonial?.id,
       mongoImageFile
     );
@@ -172,10 +173,21 @@ function TestimonialForm({
         </label>
 
         <label className="block text-xs font-medium text-neutral-300">
+          Company where they work
+          <input
+            maxLength={150}
+            value={companyName}
+            onChange={(event) => setCompanyName(event.target.value)}
+            className={fieldClass}
+            placeholder="e.g. Acme Inc."
+          />
+        </label>
+
+        <label className="block text-xs font-medium text-neutral-300">
           Quote
           <textarea
             required
-            maxLength={1500}
+            maxLength={3500}
             rows={5}
             value={quote}
             onChange={(event) => setQuote(event.target.value)}
@@ -183,7 +195,7 @@ function TestimonialForm({
             placeholder="What did they say about their experience?"
           />
           <span className="mt-1 block text-right text-[11px] text-neutral-500">
-            {quote.length} / 1500
+            {quote.length} / 3500
           </span>
         </label>
 
@@ -324,6 +336,7 @@ export default function TestimonialsPage() {
       const body = new FormData();
       body.set("name", input.name);
       body.set("designation", input.designation);
+      body.set("companyName", input.companyName);
       body.set("quote", input.quote);
       body.set("imageUrl", input.imageUrl);
       body.set("imageStorage", input.imageStorage);
@@ -337,7 +350,7 @@ export default function TestimonialsPage() {
       await reload();
       return null;
     } catch (error) {
-      return errorMessage(error);
+      return detailedErrorMessage(error);
     }
   };
 
@@ -445,6 +458,11 @@ export default function TestimonialsPage() {
                             </p>
                           )}
                         </div>
+                        {testimonial.companyName && (
+                          <span className="max-w-[40%] shrink-0 truncate text-right text-sm text-neutral-400">
+                            {testimonial.companyName}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
