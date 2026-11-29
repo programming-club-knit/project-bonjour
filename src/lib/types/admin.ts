@@ -128,6 +128,22 @@ export interface AdminProject {
 /** What the project form sends. */
 export type ProjectInput = Omit<AdminProject, "id" | "createdAt">;
 
+export type TestimonialImageStorage = "url" | "mongodb";
+
+export interface AdminTestimonial {
+  id: string;
+  quote: string;
+  name: string;
+  designation: string;
+  companyName: string;
+  imageUrl: string;
+  imageStorage: TestimonialImageStorage;
+  published: boolean;
+  createdAt: string | null;
+}
+
+export type TestimonialInput = Omit<AdminTestimonial, "id" | "createdAt">;
+
 /** Numbers for the dashboard's Overview tab. */
 export interface OverviewData {
   events: {

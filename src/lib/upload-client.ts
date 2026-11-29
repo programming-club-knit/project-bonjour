@@ -3,6 +3,15 @@ import { api } from "@/lib/api-client";
 export const MAX_IMAGE_MB = 5;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
+export function validateImageFile(file: File) {
+  if (!IMAGE_TYPES.includes(file.type)) {
+    throw new Error("Choose a JPG, PNG, WebP or GIF image.");
+  }
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+    throw new Error(`That image is over ${MAX_IMAGE_MB} MB. Choose a smaller one.`);
+  }
+}
+
 interface SignResponse {
   cloudName: string;
   apiKey: string;
@@ -21,12 +30,7 @@ export async function uploadImage(
   /** Who may upload: the staff signer by default, or e.g. the blog one for any signed-in user. */
   signEndpoint = "/api/admin/uploads/sign"
 ): Promise<string> {
-  if (!IMAGE_TYPES.includes(file.type)) {
-    throw new Error("Choose a JPG, PNG, WebP or GIF image.");
-  }
-  if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
-    throw new Error(`That image is over ${MAX_IMAGE_MB} MB. Choose a smaller one.`);
-  }
+  validateImageFile(file);
 
   const sign = await api<SignResponse>(signEndpoint, { method: "POST" });
 

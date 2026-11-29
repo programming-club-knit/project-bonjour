@@ -33,6 +33,10 @@ const TAB_COPY: Record<DashboardTab, { title: string; subtitle: string }> = {
     title: "Projects",
     subtitle: "Add and edit the projects shown on the public Projects page",
   },
+  testimonials: {
+    title: "Testimonials",
+    subtitle: "View published testimonials; admins can manage homepage entries",
+  },
   blog: {
     title: "Blog",
     subtitle: "Write posts, track their review, and approve what goes on the site",
