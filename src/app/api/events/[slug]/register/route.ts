@@ -3,9 +3,11 @@ import { revalidateTag } from "next/cache";
 import { connectDB } from "@/lib/db";
 import { serverError } from "@/lib/auth/require-admin";
 import { computeAcademicFromRoll } from "@/lib/academic";
+import { externalRegistrationUrl } from "@/lib/events";
 import { badRequest, isObjectId, notFound, parseBody } from "@/lib/server/query";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { EVENTS_TAG, isDuplicateKeyError, registrationOpen } from "@/lib/server/events";
+import { countRegistrationSpotsLeft, lockRegistrationEvent } from "@/lib/server/registration-capacity";
 import {
   cleanAnswers,
   individualSchema,
@@ -22,6 +24,10 @@ import { Event } from "@/models/Event";
 import { EventRegistration } from "@/models/EventRegistration";
 
 type Context = { params: Promise<{ slug: string }> };
+
+function registrationConflict(message: string) {
+  return NextResponse.json({ success: false, message }, { status: 409 });
+}
 
 type StoredPerson = {
   name: string;
@@ -78,12 +84,9 @@ export async function POST(request: Request, { params }: Context) {
     if (!event) return notFound("Event not found.");
 
     if (!registrationOpen(event)) {
-      return NextResponse.json(
-        { success: false, message: "Registration for this event is closed." },
-        { status: 409 }
-      );
+      return registrationConflict("Registration for this event is closed.");
     }
-    if (event.forceGoogleForm && event.googleFormLink) {
+    if (externalRegistrationUrl(event)) {
       return badRequest("This event takes registrations through a Google Form.");
     }
 
@@ -199,24 +202,43 @@ export async function POST(request: Request, { params }: Context) {
       );
     }
 
-    // ---- Save. The registration ID has a unique index, so if two people draw
-    // the same one at the same instant, the loser just draws again.
-    let registration;
-    for (let attempt = 0; attempt < 8 && !registration; attempt++) {
-      try {
-        registration = await EventRegistration.create({
-          ...doc,
-          eventId: event._id,
-          registrationId: makeRegistrationId(event.title),
-        });
-      } catch (error) {
-        if (!(isDuplicateKeyError(error) && error.keyPattern?.registrationId)) throw error;
-      }
-    }
-    if (!registration) throw new Error("Could not generate a unique registration ID.");
+    // A duplicate registration ID aborts the transaction: retry the whole claim.
+    const claimSlot = async () => {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        try {
+          return await Event.db.transaction(async (session) => {
+            const current = await lockRegistrationEvent(event._id, session);
+            if (!current) return { response: notFound("Event not found.") };
+            if (!registrationOpen(current)) {
+              return { response: registrationConflict("Registration for this event is closed.") };
+            }
+            if (externalRegistrationUrl(current)) {
+              return { response: badRequest("This event takes registrations through a Google Form.") };
+            }
 
-    // The public pages show registration counts and spots left.
-    revalidateTag(EVENTS_TAG, "max");
+            const spotsLeft = await countRegistrationSpotsLeft(current, session);
+            if (spotsLeft === 0) return { response: registrationConflict("This event is full.") };
+
+            const registration = await new EventRegistration({
+              ...doc,
+              eventId: current._id,
+              registrationId: makeRegistrationId(current.title),
+            }).save({ session });
+            return { registration, filledLastSpot: spotsLeft === 1 };
+          });
+        } catch (error) {
+          if (!(isDuplicateKeyError(error) && error.keyPattern?.registrationId)) throw error;
+        }
+      }
+      throw new Error("Could not generate a unique registration ID.");
+    };
+
+    const result = await claimSlot();
+    if (result.response) return result.response;
+    const { registration, filledLastSpot } = result;
+
+    // Refresh counts in the background unless the Register action needs to disappear.
+    revalidateTag(EVENTS_TAG, filledLastSpot ? { expire: 0 } : "max");
 
     // Send confirmation email (best-effort) if a mail provider is configured and enabled.
     try {

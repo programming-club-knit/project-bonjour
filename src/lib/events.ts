@@ -52,9 +52,31 @@ export interface PublicRegistration {
 
 export interface PublicEvent extends EventData {
   registration: PublicRegistration;
-  /** False once the event is over, completed, or unpublished. */
+  /** False once the event is over, completed, unpublished, or full. */
   registrationOpen: boolean;
   resources: EventResource[];
+}
+
+type RegistrationSettings = {
+  googleFormLink?: string | null;
+  useCustomForm?: boolean | null;
+  forceGoogleForm?: boolean | null;
+};
+
+export function externalRegistrationUrl(settings: RegistrationSettings) {
+  return settings.googleFormLink && (settings.forceGoogleForm || !settings.useCustomForm)
+    ? settings.googleFormLink
+    : undefined;
+}
+
+export function registrationSpotsLeft(
+  event: RegistrationSettings & { capacity?: number | null },
+  registered: number
+) {
+  const capacity = event.capacity ?? 0;
+  return capacity > 0 && !externalRegistrationUrl(event)
+    ? Math.max(0, capacity - registered)
+    : undefined;
 }
 
 /** The event to feature at the top of /events: the next one, else the latest. */

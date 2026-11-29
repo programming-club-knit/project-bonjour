@@ -179,7 +179,7 @@ export function StepWhen({ v, set, err, touch }: StepProps) {
         <Field
           id="ev-capacity"
           label="Capacity"
-          hint="The most registrations to accept. 0 means no limit."
+          hint="Maximum website registrations (one per individual or team). 0 means no limit. Set Google Forms limits separately."
         >
           <input
             id="ev-capacity"
