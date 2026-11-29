@@ -1,14 +1,8 @@
 import { Quote } from "lucide-react";
 import Reveal from "@/components/motion/Reveal";
+import TestimonialCard, { type Testimonial } from "@/components/TestimonialCard";
 
-interface Testimonial {
-  id: string;
-  quote: string;
-  name: string;
-  role: string;
-}
-
-// Add another testimonial by appending an object with a unique id, quote, name, and role.
+// Add another testimonial by appending an object here. The grid wraps on its own.
 const testimonials: Testimonial[] = [
   {
     id: "anshika-shukla",
@@ -27,6 +21,8 @@ And along the way, make good friends. Surround yourself with people who inspire 
 Dream big, stay grounded, be kind, and never stop growing. Make the most of your time at KNIT, because college is not just about the degree you earn, but also about the person you become along the way.`,
     name: "Anshika Shukla",
     role: "'25 batch",
+    image: "/testimonials/anshika.jpg",
+    imagePosition: "center 28%",
   },
   {
     id: "vansh-kunwarji",
@@ -34,68 +30,42 @@ Dream big, stay grounded, be kind, and never stop growing. Make the most of your
       "PTSC was the silver lining of my college days. It raised and ruined me in ways I never saw coming. The only real drag about hosting a contest? You couldn't compete.",
     name: "Vansh Kunwarji",
     role: "'25 CP Head",
+    image: "/testimonials/vansh.jpg",
+    imagePosition: "center 22%",
   },
 ];
 
-function initials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
+export default function Testimonials({ page = false }: { page?: boolean }) {
+  const columns = testimonials.length >= 3 ? "md:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2";
+  const stagger = testimonials.length >= 3 ? 3 : 2;
 
-export default function Testimonials() {
   return (
     <section
       id="testimonials"
-      className="relative z-10 w-full bg-[#080808] border-t border-white/[0.08] py-20 px-6 sm:px-10 lg:px-14 select-none"
+      className={`relative z-10 w-full select-none bg-[#080808] px-6 sm:px-10 lg:px-14 ${
+        page ? "pb-20 pt-32" : "border-t border-white/[0.08] py-20"
+      }`}
     >
-      <div className="max-w-6xl mx-auto">
-        <Reveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-10 border-b border-white/[0.06]">
+      <div className="mx-auto max-w-6xl">
+        <Reveal className="flex flex-col justify-between gap-6 border-b border-white/[0.06] pb-10 sm:flex-row sm:items-end">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-neutral-900 border border-white/10 px-3.5 py-1 text-xs font-medium text-neutral-300 mb-3">
-              <Quote className="w-3.5 h-3.5 text-neutral-400" />
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-neutral-900 px-3.5 py-1 text-xs font-medium text-neutral-300">
+              <Quote className="h-3.5 w-3.5 text-neutral-400" />
               <span>Members</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white tracking-tight">
+            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl md:text-5xl">
               What members say
             </h2>
-            <p className="mt-2 text-sm sm:text-base text-neutral-400 max-w-xl leading-relaxed">
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
               Students who learn, build, and ship alongside the rest of the club.
             </p>
           </div>
         </Reveal>
 
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+        <div className={`mt-12 grid grid-cols-1 gap-6 sm:gap-8 ${columns}`}>
           {testimonials.map((item, i) => (
-            <Reveal key={item.id} delay={(i % 2) * 0.1} className="h-full">
-              <article className="group flex h-[28rem] flex-col rounded-2xl bg-[#121214] border border-white/[0.08] p-6 sm:p-8 shadow-xl transition-all duration-300 hover:border-white/20 hover:shadow-2xl hover:-translate-y-1">
-                <Quote className="w-5 h-5 shrink-0 text-neutral-500" aria-hidden="true" />
-                <div
-                  tabIndex={0}
-                  className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.28)_transparent] focus-visible:outline focus-visible:outline-1 focus-visible:outline-white/20"
-                >
-                  {item.quote.split(/\n\n+/).map((paragraph) => (
-                    <p
-                      key={paragraph}
-                      className="text-sm sm:text-[15px] leading-relaxed text-neutral-300"
-                    >
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-                <div className="mt-6 flex shrink-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-neutral-900 text-xs font-semibold text-neutral-200">
-                    {initials(item.name)}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">{item.name}</p>
-                    <p className="mt-0.5 text-xs text-neutral-500">{item.role}</p>
-                  </div>
-                </div>
-              </article>
+            <Reveal key={item.id} className="h-full" delay={(i % stagger) * 0.1}>
+              <TestimonialCard item={item} />
             </Reveal>
           ))}
         </div>
