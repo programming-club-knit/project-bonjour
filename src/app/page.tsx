@@ -2,6 +2,7 @@ import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import Events from "@/components/Events";
 import Featured from "@/components/Featured";
+import Testimonials from "@/components/Testimonials";
 import Footer from "@/components/Footer";
 import LatestPosts from "@/components/LatestPosts";
 import { getPublicEventCardsSafe } from "@/lib/server/public-events";
@@ -52,6 +53,7 @@ export default async function Home() {
       <Hero />
       <Events events={events} total={total} />
       <Featured />
+      <Testimonials />
       <LatestPosts posts={latestPosts} />
       <Footer />
     </main>

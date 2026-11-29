@@ -10,6 +10,7 @@ const STATIC_PAGES = [
   { path: "/blogs", priority: 0.8 },
   { path: "/projects", priority: 0.7 },
   { path: "/team", priority: 0.6 },
+  { path: "/testimonials", priority: 0.6 },
   { path: "/community", priority: 0.6 },
   { path: "/privacy", priority: 0.2 },
   { path: "/terms", priority: 0.2 },

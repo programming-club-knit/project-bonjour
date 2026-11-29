@@ -28,7 +28,7 @@
     "lucide-react": "^1.60.0",
     "mongoose": "^9.11.4",
     "motion": "^14.4.0",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "nodemailer": "^10.6.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
@@ -48,7 +48,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.2",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -23,6 +23,7 @@ export default function Navbar() {
     { name: "Projects", href: "/projects" },
     { name: "Team", href: "/team" },
     { name: "Blogs", href: "/blogs" },
+    { name: "Testimonials", href: "/testimonials" },
   ];
 
   return (
