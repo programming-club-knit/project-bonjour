@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { AdminDashboardProvider } from "@/context/AdminDashboardContext";
 import { getCurrentUser } from "@/lib/auth/user";
 
@@ -12,6 +13,7 @@ export const metadata = {
 // Reads the session from the database on every request, so a deleted or
 // un-approved user loses access immediately. The proxy only checks the cookie.
 async function DashboardSession({ children }: { children: React.ReactNode }) {
+  await connection();
   const user = await getCurrentUser();
   // Not /login directly: the cookie may still be valid, and the proxy would
   // bounce a "signed-in" visitor from /login straight back here.
