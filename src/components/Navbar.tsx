@@ -17,13 +17,14 @@ export default function Navbar() {
       ? { href: "/dashboard", label: "Dashboard" }
       : { href: "/login", label: "Sign in" };
 
-  const links = [
-    { name: "Home", href: "/" },
-    { name: "Events", href: "/events" },
-    { name: "Projects", href: "/projects" },
-    { name: "Team", href: "/team" },
-    { name: "Blogs", href: "/blogs" },
-  ];
+const links = [
+  { name: "Home", href: "/" },
+  { name: "Events", href: "/events" },
+  { name: "Projects", href: "/projects" },
+  { name: "Resources", href: "/resources" },
+  { name: "Team", href: "/team" },
+  { name: "Blogs", href: "/blogs" },
+];
 
   return (
     <header className="absolute top-0 inset-x-0 z-30 w-full bg-transparent">
