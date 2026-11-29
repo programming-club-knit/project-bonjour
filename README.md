@@ -15,6 +15,7 @@ club's events, blog, projects and team, plus a dashboard where club members run 
 - Create and edit events, and see registrations (with CSV export)
 - Mark attendance at events
 - Manage users, advisors and media, and see mail delivery logs
+- Let signed-in users view published testimonials; admins manage entries and store photos in MongoDB or Cloudinary
 - Write posts and review other people's
 
 ## Tech stack

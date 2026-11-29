@@ -15,6 +15,7 @@ import {
   GraduationCap,
   FolderGit2,
   Trophy,
+  MessageSquareQuote,
   PenLine,
   UserCog,
   Settings,
@@ -35,6 +36,7 @@ export type DashboardTab =
   | "mails"
   | "media"
   | "projects"
+  | "testimonials"
   | "blog"
   | "users"
   | "advisors"
@@ -63,6 +65,7 @@ export const DASHBOARD_TABS: TabConfig[] = [
   { id: "mails", label: "Mail Management", href: "/dashboard/mail", icon: Mail, roles: STAFF },
   { id: "media", label: "Media", href: "/dashboard/media", icon: ImageIcon, roles: ALL },
   { id: "projects", label: "Projects", href: "/dashboard/projects", icon: FolderGit2, roles: STAFF },
+  { id: "testimonials", label: "Testimonials", href: "/dashboard/testimonials", icon: MessageSquareQuote, roles: ALL },
   { id: "blog", label: "Blog", href: "/dashboard/blog", icon: PenLine, roles: ALL },
   { id: "users", label: "Users", href: "/dashboard/users", icon: Users, roles: ["admin"] },
   { id: "advisors", label: "Faculty Advisors", href: "/dashboard/advisors", icon: GraduationCap, roles: ["admin"] },

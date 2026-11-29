@@ -15,9 +15,14 @@ export class ApiError extends Error {
  * or throws an ApiError carrying the server's message so it can be shown as is.
  */
 export async function api<T = unknown>(url: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
+  if (!isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const res = await fetch(url, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers,
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {

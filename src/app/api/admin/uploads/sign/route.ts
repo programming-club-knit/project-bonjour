@@ -23,7 +23,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: "Image uploads aren't set up yet. Paste an image link instead.",
+          message:
+            "Image uploads require CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the server environment. Configure them and restart the app, or paste an image link instead.",
         },
         { status: 503 }
       );
