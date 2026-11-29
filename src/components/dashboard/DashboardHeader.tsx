@@ -17,9 +17,13 @@ const TAB_COPY: Record<DashboardTab, { title: string; subtitle: string }> = {
     title: "Attendance",
     subtitle: "Mark who showed up at each event, then save",
   },
+  certificates: {
+    title: "Certificate Studio",
+    subtitle: "Upload PDF templates, place participant details, download in bulk or email directly",
+  },
   mails: {
     title: "Mail Management",
-    subtitle: "Send participation emails and certificates, and track delivery per event",
+    subtitle: "Send event emails, configure email content templates, and track delivery logs",
   },
   media: {
     title: "Media",
@@ -44,6 +48,10 @@ const TAB_COPY: Record<DashboardTab, { title: string; subtitle: string }> = {
   leaderboard: {
     title: "Leaderboard",
     subtitle: "Sync coding-platform ratings and recalculate rankings",
+  },
+  configuration: {
+    title: "Configuration",
+    subtitle: "Configure mail providers (Resend, Brevo, Amazon SES), API keys, and sender defaults",
   },
   profile: {
     title: "My Profile",
