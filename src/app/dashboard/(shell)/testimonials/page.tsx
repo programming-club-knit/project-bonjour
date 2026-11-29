@@ -175,7 +175,7 @@ function TestimonialForm({
           Quote
           <textarea
             required
-            maxLength={1000}
+            maxLength={1500}
             rows={5}
             value={quote}
             onChange={(event) => setQuote(event.target.value)}
@@ -183,7 +183,7 @@ function TestimonialForm({
             placeholder="What did they say about their experience?"
           />
           <span className="mt-1 block text-right text-[11px] text-neutral-500">
-            {quote.length} / 1000
+            {quote.length} / 1500
           </span>
         </label>
 
@@ -403,11 +403,11 @@ export default function TestimonialsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {data.testimonials.map((testimonial) => (
             <article
               key={testimonial.id}
-              className="group overflow-hidden rounded-2xl border border-white/10 bg-[#111113] transition-colors hover:border-white/20"
+          className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113] transition-colors hover:border-white/20"
             >
               <button
                 type="button"
@@ -415,32 +415,40 @@ export default function TestimonialsPage() {
                 aria-label={`Read full testimonial from ${testimonial.name}`}
                 className="block w-full text-left"
               >
-                <div className="relative aspect-video bg-neutral-900">
-                  {testimonial.imageUrl ? (
+            <div className="p-5 sm:p-6">
+              <div className="flex items-start gap-3.5">
+                {testimonial.imageUrl ? (
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-neutral-900 sm:h-16 sm:w-16">
                     <Image
                       src={testimonial.imageUrl}
                       alt={testimonial.name}
                       fill
                       unoptimized
-                      sizes="(min-width: 1280px) 25vw, (min-width: 640px) 40vw, 100vw"
-                      className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      sizes="64px"
+                      className="object-cover"
                     />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-neutral-600">
-                      <UserRound className="h-10 w-10" />
+                  </div>
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-500 sm:h-16 sm:w-16">
+                    <UserRound className="h-7 w-7" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-bold leading-tight text-white sm:text-lg">
+                        {testimonial.name}
+                      </h2>
+                      {testimonial.designation && (
+                        <p className="mt-1 truncate text-sm text-neutral-500">
+                          {testimonial.designation}
+                        </p>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
-                <div className="p-4">
-                  <h2 className="truncate text-sm font-bold text-white">
-                    {testimonial.name}
-                  </h2>
-                  {testimonial.designation && (
-                    <p className="mt-1 truncate text-xs text-neutral-500">
-                      {testimonial.designation}
-                    </p>
-                  )}
-                  <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-neutral-400">
+              </div>
+              <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-200 sm:text-base">
                     {testimonial.quote}
                   </p>
                 </div>
