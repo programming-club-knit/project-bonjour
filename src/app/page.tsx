@@ -8,6 +8,7 @@ import { getPublicEventCardsSafe } from "@/lib/server/public-events";
 import { getLatestBlogs } from "@/lib/server/public-blogs";
 import JsonLd from "@/components/seo/JsonLd";
 import { SITE_ADDRESS, SITE_NAME, SITE_SHORT_NAME, siteUrl } from "@/lib/site";
+import Testimonials from "@/components/Testimonials";
 
 export const metadata = {
   alternates: { canonical: "/" },
@@ -52,6 +53,7 @@ export default async function Home() {
       <Hero />
       <Events events={events} total={total} />
       <Featured />
+      <Testimonials />
       <LatestPosts posts={latestPosts} />
       <Footer />
     </main>
