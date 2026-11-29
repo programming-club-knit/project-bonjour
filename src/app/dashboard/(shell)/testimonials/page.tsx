@@ -124,7 +124,7 @@ function TestimonialForm({
       aria-modal="true"
       aria-label={testimonial ? "Edit testimonial" : "Add testimonial"}
       onClick={() => !saving && !uploading && onClose()}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md sm:items-center"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md"
     >
       <form
         onSubmit={handleSubmit}
