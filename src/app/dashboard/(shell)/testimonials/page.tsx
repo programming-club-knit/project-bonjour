@@ -407,48 +407,48 @@ export default function TestimonialsPage() {
           {data.testimonials.map((testimonial) => (
             <article
               key={testimonial.id}
-          className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113] transition-colors hover:border-white/20"
+              className="group flex h-[360px] flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113] transition-colors hover:border-white/20"
             >
               <button
                 type="button"
                 onClick={() => setSelected(testimonial)}
                 aria-label={`Read full testimonial from ${testimonial.name}`}
-                className="block w-full text-left"
+                className="flex min-h-0 w-full flex-1 text-left"
               >
-            <div className="p-5 sm:p-6">
-              <div className="flex items-start gap-3.5">
-                {testimonial.imageUrl ? (
-                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-neutral-900 sm:h-16 sm:w-16">
-                    <Image
-                      src={testimonial.imageUrl}
-                      alt={testimonial.name}
-                      fill
-                      unoptimized
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-500 sm:h-16 sm:w-16">
-                    <UserRound className="h-7 w-7" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2 className="truncate text-base font-bold leading-tight text-white sm:text-lg">
-                        {testimonial.name}
-                      </h2>
-                      {testimonial.designation && (
-                        <p className="mt-1 truncate text-sm text-neutral-500">
-                          {testimonial.designation}
-                        </p>
-                      )}
+                <div className="flex min-h-0 flex-1 flex-col p-5 sm:p-6">
+                  <div className="flex shrink-0 items-start gap-3.5">
+                    {testimonial.imageUrl ? (
+                      <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full bg-neutral-900 sm:h-16 sm:w-16">
+                        <Image
+                          src={testimonial.imageUrl}
+                          alt={testimonial.name}
+                          fill
+                          unoptimized
+                          sizes="64px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-neutral-500 sm:h-16 sm:w-16">
+                        <UserRound className="h-7 w-7" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h2 className="truncate text-base font-bold leading-tight text-white sm:text-lg">
+                            {testimonial.name}
+                          </h2>
+                          {testimonial.designation && (
+                            <p className="mt-1 truncate text-sm text-neutral-500">
+                              {testimonial.designation}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
-              <p className="mt-5 whitespace-pre-wrap text-[15px] leading-relaxed text-neutral-200 sm:text-base">
+                  <p className="mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain whitespace-pre-wrap pr-2 text-[15px] leading-relaxed text-neutral-200 sm:text-base">
                     {testimonial.quote}
                   </p>
                 </div>
