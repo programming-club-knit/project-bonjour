@@ -78,6 +78,8 @@ const eventSchema = new Schema(
     category: String,
     // 0 or missing means no limit.
     capacity: Number,
+    // Updated inside slot-claim transactions to serialize writers for this event.
+    registrationRevision: Number,
     // Missing counts as published, so every existing event stays visible.
     published: Boolean,
     createdBy: { type: Schema.Types.ObjectId, ref: "User" },

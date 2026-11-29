@@ -107,7 +107,7 @@ export default function EventDetailClient({ event }: EventDetailClientProps) {
                 className={`${registerClass} bg-white/10 text-neutral-400 cursor-not-allowed`}
               >
                 <Ticket className="w-4 h-4" />
-                <span>Registration closed</span>
+                <span>{event.spotsLeft === 0 && event.status !== "past" ? "Event full" : "Registration closed"}</span>
               </span>
             ) : googleForm ? (
               <a

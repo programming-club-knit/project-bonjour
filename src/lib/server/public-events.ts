@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { PipelineStage, Types } from "mongoose";
 import { connectDB } from "@/lib/db";
 import { Event, type EventDoc } from "@/models/Event";
-import type { EventData, PublicEvent } from "@/lib/events";
+import { registrationSpotsLeft, type EventData, type PublicEvent } from "@/lib/events";
 import {
   EVENTS_TAG,
   dayParts,
@@ -35,6 +35,7 @@ const registeredLookup: PipelineStage = {
 
 function toPublicEvent(e: EventRecord, registered: number, now: Date): PublicEvent {
   const { month, day, year } = dayParts(eventDay(e.date));
+  const spotsLeft = registrationSpotsLeft(e, registered);
   return {
     id: e.slug || e._id.toString(),
     tag: e.category || "Event",
@@ -49,12 +50,12 @@ function toPublicEvent(e: EventRecord, registered: number, now: Date): PublicEve
     locationSubtitle: "",
     time: e.time || "Time to be announced",
     attendees: registered,
-    spotsLeft: undefined,
+    spotsLeft,
     status: deriveStatus(e, now) === "Completed" ? "past" : "upcoming",
     whatsappLink: e.whatsappGroupLink || undefined,
     rulebookUrl: e.ruleBookUrl || undefined,
     resources: (e.resources ?? []).map((r) => ({ label: r.label, url: r.url })),
-    registrationOpen: registrationOpen(e, now),
+    registrationOpen: registrationOpen(e, now) && spotsLeft !== 0,
     registration: {
       type: e.registrationType === "team" ? "team" : "individual",
       teamMinSize: e.teamMinSize ?? 1,
@@ -72,9 +73,8 @@ function toPublicEvent(e: EventRecord, registered: number, now: Date): PublicEve
 export async function getPublicEvent(idOrSlug: string): Promise<PublicEvent | null> {
   "use cache";
   cacheTag(EVENTS_TAG);
-  // Admin changes and new registrations expire the "events" tag right away, so an hourly
-  // refresh only catches time passing: an event turning "past", or its registration closing
-  // (the register API checks that live, so a late visitor is still refused correctly).
+  // Capacity changes and claims of the final spot expire the tag immediately.
+  // The API also checks availability live for visitors with a cached or open form.
   cacheLife("hours");
 
   await connectDB();
@@ -113,7 +113,6 @@ interface CardRow {
   time?: string;
   venue?: string;
   category?: string;
-  capacity?: number;
   completed?: boolean;
   coverImageUrl?: string;
   whatsappGroupLink?: string;
@@ -137,7 +136,6 @@ function toPublicCard(row: CardRow, now: Date): EventData {
     locationSubtitle: "",
     time: row.time || "Time to be announced",
     attendees: registered,
-    spotsLeft: undefined,
     status: deriveStatus(row, now) === "Completed" ? "past" : "upcoming",
     whatsappLink: row.whatsappGroupLink || undefined,
     rulebookUrl: row.ruleBookUrl || undefined,
@@ -186,7 +184,6 @@ export async function getPublicEventCards(page = 1, pageSize = 12): Promise<Publ
           time: 1,
           venue: 1,
           category: 1,
-          capacity: 1,
           completed: 1,
           coverImageUrl: 1,
           whatsappGroupLink: 1,

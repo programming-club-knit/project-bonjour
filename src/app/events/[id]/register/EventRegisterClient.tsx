@@ -281,6 +281,7 @@ export default function EventRegisterClient({ event }: EventRegisterClientProps)
   const reg = event.registration;
   const isTeam = reg.type === "team";
   const useCustom = reg.useCustomForm;
+  const full = event.spotsLeft === 0 && event.status !== "past";
   const googleForm =
     reg.googleFormLink && (reg.forceGoogleForm || !reg.useCustomForm) ? reg.googleFormLink : null;
 
@@ -501,9 +502,11 @@ export default function EventRegisterClient({ event }: EventRegisterClientProps)
             <div className="lg:col-span-7">
               {!event.registrationOpen ? (
                 <div className="p-6 sm:p-9 rounded-3xl bg-[#121214] border border-white/10 shadow-2xl text-center">
-                  <h1 className="text-2xl font-bold text-white tracking-tight">Registration closed</h1>
+                  <h1 className="text-2xl font-bold text-white tracking-tight">
+                    {full ? "Event full" : "Registration closed"}
+                  </h1>
                   <p className="text-sm text-neutral-400 mt-2">
-                    This event is no longer taking registrations.
+                    {full ? "All registration spots have been taken." : "This event is no longer taking registrations."}
                   </p>
                   <Link
                     href="/events"

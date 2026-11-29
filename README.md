@@ -24,8 +24,8 @@ MongoDB with Mongoose · Cloudinary for images · hosted on Vercel
 
 ## Getting started
 
-You need **Node.js 22.6 or newer** and a MongoDB database (a free Atlas cluster or a local
-server both work).
+You need **Node.js 22.6 or newer** and a MongoDB replica set (a free Atlas cluster or a local
+single-node replica set both work). Registration writes use transactions to reserve the last spot safely.
 
 ```bash
 git clone https://github.com/programming-club-knit/project-bonjour.git
@@ -36,6 +36,10 @@ npm run dev
 ```
 
 Open <http://localhost:3000>.
+
+For events using the website form, a capacity of `0` means unlimited. A positive capacity
+counts active registration records (one per individual or team). Trashing a registration frees
+a spot; restoring it needs a free spot. For external Google Forms, manage the limit in Google Forms.
 
 To sign in to the dashboard you need an admin account. Sign up on the site, then promote that
 account:
