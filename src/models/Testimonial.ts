@@ -23,6 +23,13 @@ testimonialSchema.index({ published: 1, createdAt: -1 });
 
 export type TestimonialDoc = mongoose.InferSchemaType<typeof testimonialSchema>;
 
+const existingTestimonialModel = mongoose.models.Testimonial as
+  | mongoose.Model<TestimonialDoc>
+  | undefined;
+if (existingTestimonialModel && !existingTestimonialModel.schema.path("companyName")) {
+  delete mongoose.models.Testimonial;
+}
+
 export const Testimonial: mongoose.Model<TestimonialDoc> =
   (mongoose.models.Testimonial as mongoose.Model<TestimonialDoc> | undefined) ??
   mongoose.model<TestimonialDoc>("Testimonial", testimonialSchema);
