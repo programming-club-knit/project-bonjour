@@ -471,17 +471,17 @@ export default function TestimonialsPage() {
                   </p>
                 </div>
               </button>
-              <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-3">
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] ${
-                    testimonial.published
-                      ? "bg-emerald-400/10 text-emerald-300"
-                      : "bg-neutral-400/10 text-neutral-400"
-                  }`}
-                >
-                  {testimonial.published ? "Published" : "Draft"}
-                </span>
-                {canManage && (
+              {canManage && (
+                <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-3">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] ${
+                      testimonial.published
+                        ? "bg-emerald-400/10 text-emerald-300"
+                        : "bg-neutral-400/10 text-neutral-400"
+                    }`}
+                  >
+                    {testimonial.published ? "Published" : "Draft"}
+                  </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -500,8 +500,8 @@ export default function TestimonialsPage() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </article>
           ))}
         </div>
