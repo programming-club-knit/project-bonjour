@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    agentUpgrade: "security",
+  },
   cacheLife: {
     // Public blog reads. Posts only change when a reviewer approves, edits, unpublishes
     // or deletes one, and each of those expires the "blogs" tag straight away, so the
