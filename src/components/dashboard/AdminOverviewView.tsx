@@ -108,7 +108,9 @@ export default function AdminOverviewView({
           </div>
           <p className="text-[11px] text-neutral-400 mt-2 flex items-center justify-between">
             <span className="truncate">
-              {focus ? `Next: ${focus.title}` : "No events yet"}
+              {focus
+                ? `${focus.status === "Completed" ? "Latest" : focus.status === "Active" ? "Today" : "Next"}: ${focus.title}`
+                : "No events yet"}
             </span>
             <ArrowUpRight className="w-3 h-3 text-neutral-500 group-hover:text-white transition-colors shrink-0" />
           </p>

@@ -221,3 +221,77 @@ export type MailSummary = Record<
   EmailType,
   Record<EmailStatus, number> & { total: number }
 >;
+
+/** A photo in the media library. */
+export interface MediaItem {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  createdAt: string | null;
+}
+export type MediaInput = Pick<MediaItem, "title" | "description" | "imageUrl">;
+
+export interface FacultyAdvisor {
+  id: string;
+  name: string;
+  role: string;
+  imageUrl: string;
+  profileUrl: string;
+  /** Lower numbers appear first on the public Team page. */
+  order: number;
+}
+export type AdvisorInput = Omit<FacultyAdvisor, "id">;
+
+export type LeaderboardPlatformId = "codeforces" | "codechef" | "leetcode";
+
+/** What the leaderboard form edits. A blank username means "not on that platform". */
+export interface StudentInput {
+  firstName: string;
+  lastName: string;
+  branch: string;
+  codeforcesId: string;
+  codechefId: string;
+  leetcodeId: string;
+}
+
+export interface LeaderboardRow extends StudentInput {
+  /** The student's id. */
+  id: string;
+  /** null until scores have been worked out. */
+  rank: number | null;
+  score: number;
+  codeforces: number;
+  codechef: number;
+  leetcode: number;
+  problemsSolved: number;
+}
+
+export interface LeaderboardPlatformStatus {
+  id: LeaderboardPlatformId;
+  name: string;
+  /** Students with a username on this platform. */
+  tracked: number;
+  /** When it last answered for anyone, or null if never. */
+  lastSyncedAt: string | null;
+}
+
+export interface LeaderboardData {
+  rows: LeaderboardRow[];
+  platforms: LeaderboardPlatformStatus[];
+}
+
+/** One username a refresh couldn't fetch, and why. */
+export interface LeaderboardSyncFailure {
+  student: string;
+  platform: string;
+  reason: string;
+}
+
+/** The signed-in person's own account, as shown on My Profile. */
+export interface OwnProfile {
+  firstName: string;
+  lastName: string;
+  email: string;
+  mobile: string;
+}

@@ -17,7 +17,8 @@ const DATE_FMT = new Intl.DateTimeFormat("en-IN", {
   year: "numeric",
 });
 
-// POST /api/admin/mail/logs/:id/resend — retry a failed registration/participation email log
+// POST /api/admin/mail/logs/:id/resend — send a logged email again. Repeats the stored
+// message; older logs have none, so those are written again from the current template.
 export async function POST(_request: Request, { params }: Context) {
   const { id } = await params;
   if (!isObjectId(id)) return notFound("Email log not found.");
@@ -48,9 +49,17 @@ export async function POST(_request: Request, { params }: Context) {
       );
     }
 
+    const stored = log.subject && log.body ? { subject: log.subject, body: log.body } : null;
+    // There's no template for results, and sending the participation one would be wrong.
+    if (!stored && log.emailType === "result_selected_members") {
+      return badRequest(
+        "This older results email wasn't saved, so it can't be repeated. Write it again from Send Event Mail."
+      );
+    }
+
     const [event, registration, templates] = await Promise.all([
       Event.findById(log.eventId, "title date venue").lean(),
-      EventRegistration.findById(log.registrationId, "registrationId type name").lean(),
+      EventRegistration.findById(log.registrationId, "registrationId type name team.teamName").lean(),
       getMailTemplates(),
     ]);
 
@@ -60,7 +69,7 @@ export async function POST(_request: Request, { params }: Context) {
     const name = log.recipientName || "Participant";
     const regId = registration?.registrationId || "";
     const teamName =
-      registration?.type === "team" && registration.name ? registration.name : "";
+      registration?.type === "team" ? registration.team?.teamName || registration.name || "" : "";
     const teamLine = teamName ? `\nTeam: ${teamName}` : "";
 
     const data = {
@@ -73,19 +82,19 @@ export async function POST(_request: Request, { params }: Context) {
       venue,
     };
 
-    const subject = interpolateTemplate(
-      log.emailType === "registration"
-        ? templates.registrationSubject
-        : templates.participationSubject,
-      data
-    ).trim();
-
-    const body = interpolateTemplate(
-      log.emailType === "registration"
-        ? templates.registrationBody
-        : templates.participationBody,
-      data
-    ).trim();
+    const isRegistration = log.emailType === "registration";
+    const subject =
+      stored?.subject ??
+      interpolateTemplate(
+        isRegistration ? templates.registrationSubject : templates.participationSubject,
+        data
+      ).trim();
+    const body =
+      stored?.body ??
+      interpolateTemplate(
+        isRegistration ? templates.registrationBody : templates.participationBody,
+        data
+      ).trim();
 
     try {
       await sendMail({

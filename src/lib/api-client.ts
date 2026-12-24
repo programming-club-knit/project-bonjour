@@ -21,6 +21,13 @@ export async function api<T = unknown>(url: string, init?: RequestInit): Promise
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401 && data?.message === "Not signed in.") {
+      // Said rather than redirected, so nothing half-written on the page is lost.
+      throw new ApiError(
+        "Your session has ended. Sign in again in another tab, then come back and retry.",
+        401
+      );
+    }
     throw new ApiError(
       data?.message ?? "Something went wrong. Please try again.",
       res.status,

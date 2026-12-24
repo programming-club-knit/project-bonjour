@@ -58,8 +58,8 @@ function MailRoute() {
     MAIL_STATUS_FILTERS.find((f) => f.toLowerCase() === params.get("status")) ?? "All";
 
   const [mailerStatus, setMailerStatus] = useState<MailerStatusView | null>(null);
-  const [data, setData] = useState<MailLogsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState<{ eventId: string; key: string; result: MailLogsResponse } | null>(null);
+  const [reloading, setReloading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
@@ -82,51 +82,48 @@ function MailRoute() {
     };
   }, []);
 
-  const refreshLogs = useCallback(async () => {
-    if (!eventId) return;
-    setLoading(true);
+  const listQuery = new URLSearchParams({ page: String(page) });
+  if (q) listQuery.set("q", q);
+  if (typeFilter !== "All") listQuery.set("type", TYPE_VALUE[typeFilter]);
+  if (statusFilter !== "All") listQuery.set("status", statusFilter.toLowerCase());
+  const logsUrl = eventId ? `/api/admin/events/${eventId}/mail-logs?${listQuery}` : "";
+  // While another page or filter loads, the current rows stay; another event's never do.
+  const data = loaded?.eventId === eventId ? loaded.result : null;
+  const loading = reloading || (loaded?.key !== logsUrl && !loadError);
+
+  const refreshLogs = async () => {
+    if (!logsUrl) return;
+    setReloading(true);
     setLoadError(null);
-    const query = new URLSearchParams({ page: String(page) });
-    if (q) query.set("q", q);
-    if (typeFilter !== "All") query.set("type", TYPE_VALUE[typeFilter]);
-    if (statusFilter !== "All") query.set("status", statusFilter.toLowerCase());
     try {
-      const result = await api<MailLogsResponse>(`/api/admin/events/${eventId}/mail-logs?${query}`);
-      setData(result);
-      if (result.page !== page) setQuery({ page: result.page });
+      const result = await api<MailLogsResponse>(logsUrl);
+      setLoaded({ eventId, key: logsUrl, result });
     } catch (e) {
       setLoadError(errorMessage(e));
     } finally {
-      setLoading(false);
+      setReloading(false);
     }
-  }, [eventId, page, q, typeFilter, statusFilter, setQuery]);
+  };
 
   useEffect(() => {
-    if (!eventId) return;
+    if (!logsUrl) return;
     let cancelled = false;
-    const query = new URLSearchParams({ page: String(page) });
-    if (q) query.set("q", q);
-    if (typeFilter !== "All") query.set("type", TYPE_VALUE[typeFilter]);
-    if (statusFilter !== "All") query.set("status", statusFilter.toLowerCase());
 
-    api<MailLogsResponse>(`/api/admin/events/${eventId}/mail-logs?${query}`)
+    api<MailLogsResponse>(logsUrl)
       .then((result) => {
         if (cancelled) return;
-        setData(result);
+        setLoaded({ eventId, key: logsUrl, result });
         setLoadError(null);
         if (result.page !== page) setQuery({ page: result.page });
       })
       .catch((e) => {
         if (!cancelled) setLoadError(errorMessage(e));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [eventId, page, q, typeFilter, statusFilter, setQuery]);
+  }, [eventId, logsUrl, page, setQuery]);
 
   const handleResend = async (log: MailLogRow) => {
     setActionError(null);
@@ -264,7 +261,7 @@ function MailRoute() {
 export default function MailPage() {
   // useSearchParams needs a Suspense boundary.
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingBlock label="Loading mail workspace…" />}>
       <MailRoute />
     </Suspense>
   );

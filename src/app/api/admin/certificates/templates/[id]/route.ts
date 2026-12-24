@@ -143,7 +143,7 @@ export async function PATCH(request: Request, { params }: Context) {
     }
 
     const updated = await CertificateTemplate.findByIdAndUpdate(id, queryUpdate, {
-      new: true,
+      returnDocument: "after",
       select: "-pdfData -customFonts.fontData",
     }).lean();
 

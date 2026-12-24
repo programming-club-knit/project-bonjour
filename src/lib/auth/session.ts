@@ -35,8 +35,8 @@ export async function createSessionToken(userId: string, ttlSeconds: number) {
 }
 
 /**
- * Returns the user id and when the token was issued (ms), or null if the token
- * is missing, forged or expired.
+ * Returns the user id and when the token was issued and expires (ms), or null if the
+ * token is missing, forged or expired.
  */
 export async function verifySessionToken(token: string) {
   // Read the key outside the try so a missing AUTH_SECRET fails loudly instead
@@ -45,7 +45,11 @@ export async function verifySessionToken(token: string) {
   try {
     const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"] });
     return payload.sub
-      ? { userId: payload.sub, issuedAt: (payload.iat ?? 0) * 1000 }
+      ? {
+          userId: payload.sub,
+          issuedAt: (payload.iat ?? 0) * 1000,
+          expiresAt: (payload.exp ?? 0) * 1000,
+        }
       : null;
   } catch {
     return null;

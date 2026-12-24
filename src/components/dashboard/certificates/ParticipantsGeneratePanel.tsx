@@ -622,11 +622,11 @@ export default function ParticipantsGeneratePanel({
 
       {/* Participants Table */}
       {filtered.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#111113]">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/[0.08] text-neutral-500 text-xs font-medium">
               <tr>
-                <th className="py-3.5 pl-4 pr-3 w-8">
+                <th className="py-3.5 pr-3 w-8">
                   <input
                     type="checkbox"
                     checked={allFilteredSelected}
@@ -640,7 +640,7 @@ export default function ParticipantsGeneratePanel({
                 <th className="py-3.5 px-3">Certificate ID</th>
                 <th className="py-3.5 px-3">Attendance</th>
                 <th className="py-3.5 px-3">Mail Status</th>
-                <th className="py-3.5 pl-3 pr-4 text-right">Actions</th>
+                <th className="py-3.5 pl-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
@@ -653,7 +653,7 @@ export default function ParticipantsGeneratePanel({
                       checked ? "bg-white/[0.04]" : "hover:bg-white/[0.02]"
                     }`}
                   >
-                    <td className="py-3 pl-4 pr-3">
+                    <td className="py-3 pr-3">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -710,7 +710,7 @@ export default function ParticipantsGeneratePanel({
                         <span className="text-[11px] text-neutral-500">Not sent</span>
                       )}
                     </td>
-                    <td className="py-3 pl-3 pr-4">
+                    <td className="py-3 pl-3">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"

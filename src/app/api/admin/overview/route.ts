@@ -31,6 +31,8 @@ export async function GET() {
     await connectDB();
     const active = { deleted: { $ne: true } };
     const live = { published: { $ne: false } };
+    // Still ahead. An event can be marked completed before its date.
+    const ahead = { ...live, completed: { $ne: true } };
     const today = todayStart();
 
     const [
@@ -48,13 +50,13 @@ export async function GET() {
       blogsAwaitingReview,
     ] = await Promise.all([
       // Spotlight: today's event, else the soonest one still ahead...
-      Event.findOne({ ...live, date: { $gte: today } }, "_id").sort({ date: 1 }).lean(),
+      Event.findOne({ ...ahead, date: { $gte: today } }, "_id").sort({ date: 1 }).lean(),
       // ...else the latest one that has passed...
       Event.findOne(live, "_id").sort({ date: -1 }).lean(),
       // ...and if nothing is published, the latest of any.
       Event.findOne({}, "_id").sort({ date: -1 }).lean(),
       Event.estimatedDocumentCount(),
-      Event.countDocuments({ ...live, date: { $gte: today } }),
+      Event.countDocuments({ ...ahead, date: { $gte: today } }),
       EventRegistration.countDocuments(active),
       EventRegistration.countDocuments({ ...active, attended: true }),
       // The latest check-ins, with each event's title joined in the same query.

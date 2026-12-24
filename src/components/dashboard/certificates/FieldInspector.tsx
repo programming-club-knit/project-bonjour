@@ -280,9 +280,17 @@ export default function FieldInspector({
               className="h-8 w-10 shrink-0 rounded-lg border border-white/15 bg-transparent p-0.5 cursor-pointer"
             />
             <input
+              // Typed freely, but only a complete colour like #1a2b3c is applied.
+              key={`${field.id}-${field.color}`}
               type="text"
-              value={field.color}
-              onChange={(e) => onChange({ color: e.target.value })}
+              defaultValue={field.color}
+              onChange={(e) => {
+                if (/^#[0-9a-f]{6}$/i.test(e.target.value.trim())) onChange({ color: e.target.value.trim() });
+              }}
+              onBlur={(e) => {
+                e.target.value = field.color;
+              }}
+              aria-label="Text color code"
               className="w-24 rounded-lg border border-white/10 bg-[#18181b] px-2.5 py-1.5 font-mono text-xs text-white focus:border-white/30 focus:outline-none"
             />
             <div className="flex flex-wrap gap-1">

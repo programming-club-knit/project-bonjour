@@ -98,3 +98,10 @@ We appreciate your time, energy, and enthusiasm. Keep an eye on the PTSC portal 
 Warm regards,
 Programming & Tech Skills Club (PTSC)`;
 
+
+/** Whether this looks like a real address. Blank or mistyped ones exist in old registrations. */
+export function isEmailAddress(value: string | null | undefined) {
+  return /^(?!\.)(?!.*\.\.)[A-Za-z0-9_'+\-.]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/.test(
+    (value ?? "").trim()
+  );
+}

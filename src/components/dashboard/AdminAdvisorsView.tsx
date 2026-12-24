@@ -1,25 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/cloud-image";
 import {
   ExternalLink,
   GraduationCap,
+  Loader2,
   Pencil,
   Plus,
   Trash2,
+  Upload,
   UserRound,
   X,
 } from "lucide-react";
-import { FacultyAdvisor } from "@/lib/dashboard";
+import { errorMessage } from "@/lib/api-client";
+import { uploadImage } from "@/lib/upload-client";
+import type { AdvisorInput, FacultyAdvisor } from "@/lib/types/admin";
 import StaggerList from "@/components/motion/StaggerList";
 
-type AdvisorInput = Omit<FacultyAdvisor, "id"> & { id?: string };
+/** Resolves to an error message to show in the form, or null once saved. */
+type SaveAdvisor = (advisor: AdvisorInput, id?: string) => Promise<string | null>;
 
 interface AdminAdvisorsViewProps {
   advisors: FacultyAdvisor[];
-  onSave: (advisor: AdvisorInput) => void;
-  onDelete: (id: string) => void;
+  onSave: SaveAdvisor;
+  onDelete: (advisor: FacultyAdvisor) => void;
 }
 
 const inputClass =
@@ -37,7 +42,6 @@ function AdvisorAvatar({ advisor }: { advisor: FacultyAdvisor }) {
           src={advisor.imageUrl}
           alt={advisor.name}
           fill
-          unoptimized
           sizes="56px"
           onError={() => setFailed(true)}
           className="object-cover"
@@ -52,7 +56,7 @@ function AdvisorAvatar({ advisor }: { advisor: FacultyAdvisor }) {
 interface AdvisorFormProps {
   advisor: FacultyAdvisor | null;
   nextOrder: number;
-  onSave: (advisor: AdvisorInput) => void;
+  onSave: SaveAdvisor;
   onClose: () => void;
 }
 
@@ -62,24 +66,48 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
   const [role, setRole] = useState(advisor?.role ?? "");
   const [imageUrl, setImageUrl] = useState(advisor?.imageUrl ?? "");
   const [profileUrl, setProfileUrl] = useState(advisor?.profileUrl ?? "");
-  const [order, setOrder] = useState(advisor?.order ?? nextOrder);
+  const [order, setOrder] = useState(String(advisor?.order ?? nextOrder));
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // lets the same file be chosen again
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      setImageUrl(await uploadImage(file));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || uploading) return;
     if (!name.trim() || !role.trim()) {
       setError("Name and role are required.");
       return;
     }
-    onSave({
-      id: advisor?.id,
-      name: name.trim(),
-      role: role.trim(),
-      imageUrl: imageUrl.trim() || undefined,
-      profileUrl: profileUrl.trim() || undefined,
-      order: Number.isFinite(order) ? order : 0,
-    });
-    onClose();
+    setError(null);
+    setSaving(true);
+    const failure = await onSave(
+      {
+        name: name.trim(),
+        role: role.trim(),
+        imageUrl: imageUrl.trim(),
+        profileUrl: profileUrl.trim(),
+        order: Number(order) || 0,
+      },
+      advisor?.id
+    );
+    setSaving(false);
+    if (failure) setError(failure);
+    else onClose();
   };
 
   return (
@@ -87,10 +115,11 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
       role="dialog"
       aria-modal="true"
       aria-label={isEdit ? "Edit advisor" : "Add advisor"}
-      onClick={onClose}
+      onClick={() => !saving && onClose()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
     >
       <form
+        noValidate
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
         className="relative w-full max-w-lg bg-[#111113] border border-white/15 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200"
@@ -114,8 +143,10 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
         </div>
 
         <div>
-          <label className={labelClass}>Name *</label>
+          <label htmlFor="adv-name" className={labelClass}>Name *</label>
           <input
+            id="adv-name"
+            maxLength={100}
             type="text"
             autoFocus
             value={name}
@@ -125,8 +156,10 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
           />
         </div>
         <div>
-          <label className={labelClass}>Role *</label>
+          <label htmlFor="adv-role" className={labelClass}>Role *</label>
           <input
+            id="adv-role"
+            maxLength={150}
             type="text"
             value={role}
             onChange={(e) => setRole(e.target.value)}
@@ -135,18 +168,33 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
           />
         </div>
         <div>
-          <label className={labelClass}>Image URL</label>
-          <input
-            type="url"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://..."
-            className={inputClass}
-          />
+          <label htmlFor="adv-image" className={labelClass}>Photo</label>
+          <div className="flex gap-2">
+            <input
+              id="adv-image"
+              type="url"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="Upload one, or paste a link"
+              className={inputClass}
+            />
+            <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3.5 text-xs font-medium text-white transition-colors hover:bg-white/10 focus-within:border-white/40">
+              {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+              <span>{uploading ? "Uploading…" : "Upload"}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handlePhoto}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+          </div>
         </div>
         <div>
-          <label className={labelClass}>Profile URL</label>
+          <label htmlFor="adv-profile" className={labelClass}>Profile URL</label>
           <input
+            id="adv-profile"
             type="url"
             value={profileUrl}
             onChange={(e) => setProfileUrl(e.target.value)}
@@ -155,12 +203,13 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
           />
         </div>
         <div>
-          <label className={labelClass}>Display order</label>
+          <label htmlFor="adv-order" className={labelClass}>Display order</label>
           <input
+            id="adv-order"
             type="number"
             min={0}
             value={order}
-            onChange={(e) => setOrder(Number(e.target.value))}
+            onChange={(e) => setOrder(e.target.value)}
             className={inputClass}
           />
         </div>
@@ -184,9 +233,10 @@ function AdvisorForm({ advisor, nextOrder, onSave, onClose }: AdvisorFormProps) 
           </button>
           <button
             type="submit"
-            className="flex-1 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-sm font-semibold transition-colors cursor-pointer"
+            disabled={saving || uploading}
+            className="flex-1 disabled:opacity-60 disabled:cursor-not-allowed px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-sm font-semibold transition-colors cursor-pointer"
           >
-            {isEdit ? "Save Changes" : "Create Advisor"}
+            {saving ? "Saving…" : isEdit ? "Save Changes" : "Create Advisor"}
           </button>
         </div>
       </form>
@@ -209,13 +259,8 @@ export default function AdminAdvisorsView({
   );
   const nextOrder = advisors.reduce((max, a) => Math.max(max, a.order), 0) + 1;
 
-  const handleDelete = (advisor: FacultyAdvisor) => {
-    if (window.confirm("Are you sure you want to delete this faculty advisor?")) {
-      onDelete(advisor.id);
-    }
-  };
-
   return (
+    <>
     <StaggerList className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs text-neutral-400">
@@ -240,7 +285,7 @@ export default function AdminAdvisorsView({
             >
               <div className="flex items-center gap-4 min-w-0">
                 {/* Remount when the photo URL changes so a prior load error clears. */}
-                <AdvisorAvatar key={advisor.imageUrl ?? "none"} advisor={advisor} />
+                <AdvisorAvatar key={advisor.imageUrl || "none"} advisor={advisor} />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white truncate">
                     {advisor.name}
@@ -273,7 +318,7 @@ export default function AdminAdvisorsView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDelete(advisor)}
+                  onClick={() => onDelete(advisor)}
                   aria-label={`Delete ${advisor.name}`}
                   className="p-2 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                 >
@@ -294,6 +339,7 @@ export default function AdminAdvisorsView({
           </p>
         </div>
       )}
+    </StaggerList>
 
       {editing !== undefined && (
         <AdvisorForm
@@ -305,6 +351,6 @@ export default function AdminAdvisorsView({
           onClose={() => setEditing(undefined)}
         />
       )}
-    </StaggerList>
+    </>
   );
 }

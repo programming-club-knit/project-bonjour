@@ -26,6 +26,9 @@ const emailLogSchema = new Schema({
   emailType: { type: String, enum: EMAIL_TYPES, required: true, index: true },
   recipientEmail: { type: String, required: true },
   recipientName: String,
+  // The message as sent. Missing on older logs, and on certificates.
+  subject: String,
+  body: String,
   status: { type: String, enum: EMAIL_STATUSES, default: "pending", index: true },
   sentAt: Date,
   failedAt: Date,

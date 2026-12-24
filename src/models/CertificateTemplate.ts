@@ -6,7 +6,7 @@ const certificateFieldSchema = new Schema(
   {
     id: { type: String, required: true },
     label: { type: String, required: true },
-    template: { type: String, required: true },
+    template: { type: String, default: "" }, // an empty text box is allowed
     x: { type: Number, required: true },
     y: { type: Number, required: true },
     width: { type: Number, required: true },

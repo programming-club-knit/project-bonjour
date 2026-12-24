@@ -112,7 +112,7 @@ const regexSource = z
 
 const fieldSchema = z.object({
   id: z.string().max(100).default(""),
-  name: text(60).min(1, "Every field needs a name."),
+  name: text(200).min(1, "Every field needs a name."), // old events have long ones
   label: text(120).min(1, "Every field needs a label."),
   type: z.enum(["text", "email", "number", "tel", "url", "textarea", "select", "checkbox", "file"]),
   required: z.boolean(),
@@ -233,6 +233,13 @@ export interface EventCounts {
   attended: number;
 }
 
+/**
+ * A stored link, ready for the edit form. Some links from the old site contain spaces,
+ * which browsers accept but the form's check doesn't, so the event couldn't be saved.
+ */
+const storedLink = (url: string | null | undefined) =>
+  url?.trim().replace(/\s/g, "%20") || undefined;
+
 export function toAdminEvent(e: EventRecord, counts?: EventCounts, now = new Date()): AdminEvent {
   return {
     id: e._id.toString(),
@@ -247,16 +254,16 @@ export function toAdminEvent(e: EventRecord, counts?: EventCounts, now = new Dat
     attendedCount: counts?.attended ?? 0,
     description: e.description,
     published: e.published !== false,
-    coverImageUrl: e.coverImageUrl || undefined,
-    ruleBookUrl: e.ruleBookUrl || undefined,
-    whatsappGroupLink: e.whatsappGroupLink || undefined,
-    resources: (e.resources ?? []).map((r) => ({ label: r.label, url: r.url })),
+    coverImageUrl: storedLink(e.coverImageUrl),
+    ruleBookUrl: storedLink(e.ruleBookUrl),
+    whatsappGroupLink: storedLink(e.whatsappGroupLink),
+    resources: (e.resources ?? []).map((r) => ({ label: r.label, url: storedLink(r.url) ?? "" })),
     registration: {
       type: e.registrationType === "team" ? "team" : "individual",
       teamMinSize: e.teamMinSize ?? 1,
       teamMaxSize: e.teamMaxSize ?? 1,
       useCustomForm: Boolean(e.useCustomForm),
-      googleFormLink: e.googleFormLink ?? "",
+      googleFormLink: storedLink(e.googleFormLink) ?? "",
       forceGoogleForm: Boolean(e.forceGoogleForm),
       fields: (e.registrationFields ?? []).map((f, i) => toFormField(f, i, "f")),
       participantFields: (e.participantFields ?? []).map((f, i) => toFormField(f, i, "p")),

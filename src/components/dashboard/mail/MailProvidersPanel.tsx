@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import Dropdown from "@/components/ui/dropdown";
 import { ErrorBanner, LoadingBlock } from "@/components/dashboard/ListStates";
-import { api, errorMessage } from "@/lib/api-client";
+import { api, detailedErrorMessage, errorMessage } from "@/lib/api-client";
 import {
   AWS_SES_REGIONS,
   MAIL_PROVIDERS,
@@ -92,7 +92,6 @@ export default function MailProvidersPanel({
   const hydrateForm = (cfg: MailConfigView) => {
     setConfig(cfg);
     setActiveProvider(cfg.activeProvider);
-    if (cfg.activeProvider) setEditingProvider(cfg.activeProvider);
     setFromName(cfg.fromName || "PTSC");
     setFromEmail(cfg.fromEmail || "");
     setReplyTo(cfg.replyTo || "");
@@ -118,6 +117,8 @@ export default function MailProvidersPanel({
       .then((res) => {
         if (cancelled) return;
         hydrateForm(res.config);
+        // Open on the provider in use. Later saves stay on the one being edited.
+        if (res.config.activeProvider) setEditingProvider(res.config.activeProvider);
         setStatus(res.status);
       })
       .catch((e) => {
@@ -131,7 +132,8 @@ export default function MailProvidersPanel({
     };
   }, []);
 
-  const handleSave = async (overrideActive?: MailProvider | null) => {
+  /** Resolves to true once saved; a failure is shown and resolves to false. */
+  const handleSave = async (overrideActive?: MailProvider | null): Promise<boolean> => {
     setSaving(true);
     setBanner(null);
     const nextActive = overrideActive !== undefined ? overrideActive : activeProvider;
@@ -178,8 +180,10 @@ export default function MailProvidersPanel({
           ? `Saved! Active mail service: ${MAIL_PROVIDER_LABELS[nextActive]}.`
           : "Saved mail settings.",
       });
+      return true;
     } catch (e) {
-      setBanner({ tone: "err", text: errorMessage(e) });
+      setBanner({ tone: "err", text: detailedErrorMessage(e) });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -238,7 +242,7 @@ export default function MailProvidersPanel({
     setBanner(null);
     try {
       // Save any pending edits first before testing the selected provider.
-      await handleSave();
+      if (!(await handleSave())) return; // its own message says what to fix
       const res = await api<{ message: string }>("/api/admin/mail/test", {
         method: "POST",
         body: JSON.stringify({ to: testEmail.trim(), provider: editingProvider }),
@@ -364,7 +368,6 @@ export default function MailProvidersPanel({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setActiveProvider(p);
                     setEditingProvider(p);
                     void handleSave(p);
                   }}

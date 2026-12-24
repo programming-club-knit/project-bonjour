@@ -9,6 +9,7 @@ import Footer from "@/components/Footer";
 import EventForm from "@/components/dashboard/event-form/EventForm";
 import { clearDraft } from "@/components/dashboard/event-form/formModel";
 import { ErrorBlock, LoadingBlock } from "@/components/dashboard/ListStates";
+import { useResetOnLeave } from "@/components/dashboard/useResetOnLeave";
 import { api, detailedErrorMessage, errorMessage } from "@/lib/api-client";
 import type { AdminEvent, EventInput } from "@/lib/types/admin";
 
@@ -23,6 +24,11 @@ function useIsClient() {
 
 /** The create / edit event screen. Pass `eventId` to edit. */
 export default function EventEditor({ eventId }: { eventId?: string }) {
+  const { resetKey, finish } = useResetOnLeave();
+  return <EditorScreen key={resetKey} eventId={eventId} onFinished={finish} />;
+}
+
+function EditorScreen({ eventId, onFinished }: { eventId?: string; onFinished: () => void }) {
   const router = useRouter();
   const editing = Boolean(eventId);
   const [event, setEvent] = useState<AdminEvent | null>(null);
@@ -44,6 +50,13 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
     };
   }, [eventId]);
 
+  // Show "Event saved" for a moment, then go back (unless they've already left).
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => router.push(BACK), 700);
+    return () => clearTimeout(timer);
+  }, [done, router]);
+
   const save = async (data: EventInput) => {
     try {
       await api(editing ? `/api/admin/events/${eventId}` : "/api/admin/events", {
@@ -51,7 +64,7 @@ export default function EventEditor({ eventId }: { eventId?: string }) {
         body: JSON.stringify(data),
       });
       setDone(true);
-      setTimeout(() => router.push(BACK), 700);
+      onFinished();
       return null;
     } catch (e) {
       return detailedErrorMessage(e);

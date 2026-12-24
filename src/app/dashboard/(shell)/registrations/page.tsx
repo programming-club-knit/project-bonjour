@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import AdminRegistrationsView from "@/components/dashboard/AdminRegistrationsView";
 import EventSelect from "@/components/dashboard/EventSelect";
 import { ErrorBanner, ErrorBlock, LoadingBlock } from "@/components/dashboard/ListStates";
@@ -28,7 +28,10 @@ function RegistrationsRoute() {
   const q = params.get("q") ?? "";
   const trash = params.get("trash") === "1";
 
-  const [data, setData] = useState<RegistrationsResponse | null>(null);
+  const [loaded, setLoaded] = useState<{ eventId: string; result: RegistrationsResponse } | null>(null);
+  // Never show one event's people under another event's name.
+  const data = loaded?.eventId === eventId ? loaded.result : null;
+  const latest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -41,6 +44,8 @@ function RegistrationsRoute() {
 
   const load = useCallback(async () => {
     if (!eventId) return;
+    // Only the newest request counts; a slow older one mustn't replace its rows.
+    const request = ++latest.current;
     setLoading(true);
     setLoadError(null);
     const query = new URLSearchParams({ page: String(page) });
@@ -50,12 +55,13 @@ function RegistrationsRoute() {
       const result = await api<RegistrationsResponse>(
         `/api/admin/events/${eventId}/registrations?${query}`
       );
-      setData(result);
+      if (request !== latest.current) return;
+      setLoaded({ eventId, result });
       if (result.page !== page) setQuery({ page: result.page });
     } catch (e) {
-      setLoadError(errorMessage(e));
+      if (request === latest.current) setLoadError(errorMessage(e));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [eventId, page, q, trash, setQuery]);
 

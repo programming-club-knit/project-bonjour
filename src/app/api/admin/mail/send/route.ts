@@ -3,15 +3,17 @@ import { z } from "zod";
 import { connectDB } from "@/lib/db";
 import { requireStaff, serverError } from "@/lib/auth/require-admin";
 import { interpolateTemplate } from "@/lib/certificates/types";
+import { isEmailAddress } from "@/lib/mail/types";
+import { logDelivery } from "@/lib/server/email-log";
 import { getMailerStatus, sendMail } from "@/lib/server/mailer";
 import { isObjectId, notFound, parseBody } from "@/lib/server/query";
-import { EmailLog } from "@/models/EmailLog";
 
 const recipientSchema = z.object({
   id: z.string().min(1).max(120),
   registrationObjectId: z.string().nullable().optional(),
-  name: z.string().min(1).max(180),
-  email: z.string().email("Invalid recipient email."),
+  // Lenient on purpose: one bad row fails on its own below instead of stopping the batch.
+  name: z.string().trim().max(180).transform((v) => v || "Participant"),
+  email: z.string().trim().max(320),
   data: z.record(z.string(), z.string()),
 });
 
@@ -61,7 +63,18 @@ export async function POST(request: Request) {
       const renderedSubject = interpolateTemplate(subject, recipient.data).trim();
       const renderedBody = interpolateTemplate(body, recipient.data).trim();
 
+      const log = {
+        eventId,
+        registrationId: recipient.registrationObjectId,
+        emailType,
+        email: recipient.email,
+        name: recipient.name,
+        subject: renderedSubject,
+        body: renderedBody,
+      };
+
       try {
+        if (!isEmailAddress(recipient.email)) throw new Error("This isn't a valid email address.");
         await sendMail({
           to: recipient.email,
           toName: recipient.name,
@@ -69,17 +82,7 @@ export async function POST(request: Request) {
           text: renderedBody,
         });
 
-        if (recipient.registrationObjectId && isObjectId(recipient.registrationObjectId)) {
-          await EmailLog.create({
-            eventId,
-            registrationId: recipient.registrationObjectId,
-            emailType,
-            recipientEmail: recipient.email,
-            recipientName: recipient.name,
-            status: "sent",
-            sentAt: new Date(),
-          });
-        }
+        await logDelivery(log);
 
         results.push({
           id: recipient.id,
@@ -89,18 +92,7 @@ export async function POST(request: Request) {
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to send email.";
-        if (recipient.registrationObjectId && isObjectId(recipient.registrationObjectId)) {
-          await EmailLog.create({
-            eventId,
-            registrationId: recipient.registrationObjectId,
-            emailType,
-            recipientEmail: recipient.email,
-            recipientName: recipient.name,
-            status: "failed",
-            failedAt: new Date(),
-            errorMessage: message.slice(0, 500),
-          }).catch(() => null);
-        }
+        await logDelivery({ ...log, error: message });
 
         results.push({
           id: recipient.id,

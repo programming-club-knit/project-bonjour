@@ -6,12 +6,13 @@ import { badRequest, isObjectId, notFound, parseBody } from "@/lib/server/query"
 import { toUint8Array } from "@/lib/server/certificates";
 import { renderCertificatePdf, type FontBytesMap } from "@/lib/certificates/render";
 import { interpolateTemplate, sanitizeFilename } from "@/lib/certificates/types";
+import { isEmailAddress } from "@/lib/mail/types";
+import { logDelivery } from "@/lib/server/email-log";
 import {
   getMailerStatus,
   sendCertificateEmail,
 } from "@/lib/server/mailer";
 import { CertificateTemplate } from "@/models/CertificateTemplate";
-import { EmailLog } from "@/models/EmailLog";
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47] as const;
 
@@ -32,8 +33,9 @@ function decodePngBase64(b64: string): Uint8Array {
 const recipientSchema = z.object({
   id: z.string().min(1).max(120),
   registrationObjectId: z.string().nullable().optional(),
-  name: z.string().min(1).max(180),
-  email: z.string().email("Invalid recipient email."),
+  // Lenient on purpose: one bad row fails on its own below instead of stopping the batch.
+  name: z.string().trim().max(180).transform((v) => v || "Participant"),
+  email: z.string().trim().max(320),
   data: z.record(z.string(), z.string()),
   attachmentBase64: z.string().max(8_000_000).optional(),
 });
@@ -134,7 +136,16 @@ export async function POST(request: Request) {
           ? `${baseFilename}-certificate.png`
           : `${baseFilename}-certificate.pdf`;
 
+      const log = {
+        eventId: isTest ? null : validEventId, // tests aren't logged
+        registrationId: recipient.registrationObjectId,
+        emailType: "certificate" as const,
+        email: recipient.email,
+        name: recipient.name,
+      };
+
       try {
+        if (!isEmailAddress(recipient.email)) throw new Error("This isn't a valid email address.");
         const attachmentBytes =
           attachmentFormat === "png"
             ? decodePngBase64(recipient.attachmentBase64 || "")
@@ -156,22 +167,7 @@ export async function POST(request: Request) {
             attachmentFormat === "png" ? "image/png" : "application/pdf",
         });
 
-        if (
-          !isTest &&
-          validEventId &&
-          recipient.registrationObjectId &&
-          isObjectId(recipient.registrationObjectId)
-        ) {
-          await EmailLog.create({
-            eventId: validEventId,
-            registrationId: recipient.registrationObjectId,
-            emailType: "certificate",
-            recipientEmail: recipient.email,
-            recipientName: recipient.name,
-            status: "sent",
-            sentAt: new Date(),
-          });
-        }
+        await logDelivery(log);
 
         results.push({
           id: recipient.id,
@@ -181,23 +177,7 @@ export async function POST(request: Request) {
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to send email.";
-        if (
-          !isTest &&
-          validEventId &&
-          recipient.registrationObjectId &&
-          isObjectId(recipient.registrationObjectId)
-        ) {
-          await EmailLog.create({
-            eventId: validEventId,
-            registrationId: recipient.registrationObjectId,
-            emailType: "certificate",
-            recipientEmail: recipient.email,
-            recipientName: recipient.name,
-            status: "failed",
-            failedAt: new Date(),
-            errorMessage: message.slice(0, 500),
-          }).catch(() => null);
-        }
+        await logDelivery({ ...log, error: message });
 
         results.push({
           id: recipient.id,

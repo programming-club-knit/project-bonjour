@@ -19,6 +19,7 @@ import {
 import {
   DEFAULT_PARTICIPATION_BODY,
   DEFAULT_PARTICIPATION_SUBJECT,
+  isEmailAddress,
   type MailContentTemplates,
   type MailerStatusView,
 } from "@/lib/mail/types";
@@ -110,10 +111,13 @@ export default function SendEventMailPanel({
   const validRecipients = useMemo(
     () =>
       visiblePeople.filter(
-        (p) => selectedIds.has(p.id) && p.email && p.email.includes("@")
+        (p) => selectedIds.has(p.id) && isEmailAddress(p.email)
       ),
     [visiblePeople, selectedIds]
   );
+  const badEmailCount = visiblePeople.filter(
+    (p) => selectedIds.has(p.id) && !isEmailAddress(p.email)
+  ).length;
 
   const buildData = (p: CertificateParticipant): Record<string, string> => ({
     ...p.extra,
@@ -123,6 +127,7 @@ export default function SendEventMailPanel({
     branch: p.branch,
     year: p.year,
     teamName: p.teamName,
+    teamLine: p.teamName ? `\nTeam: ${p.teamName}` : "",
     role: p.role,
     registrationId: p.registrationId,
     eventTitle: eventMeta.title,
@@ -187,10 +192,17 @@ export default function SendEventMailPanel({
         tone: failed === 0 ? "ok" : "err",
         text: `Dispatched: ${sent} sent${failed ? `, ${failed} failed` : ""}.`,
       });
-      onSentComplete();
     } catch (e) {
-      setBanner({ tone: "err", text: errorMessage(e) });
+      const sent = allResults.filter((r) => r.status === "sent").length;
+      setBanner({
+        tone: "err",
+        text: `Stopped after ${sent} of ${validRecipients.length}: ${errorMessage(e)} Press Send to continue with the rest.`,
+      });
     } finally {
+      // Whoever got it is unticked, so sending again reaches only the rest.
+      const done = new Set(allResults.filter((r) => r.status === "sent").map((r) => r.id));
+      setSelectedIds((prev) => new Set([...prev].filter((id) => !done.has(id))));
+      if (allResults.length > 0) onSentComplete();
       setSending(false);
     }
   };
@@ -307,7 +319,12 @@ export default function SendEventMailPanel({
             </div>
 
             <div className="flex items-center justify-between text-[11px] text-neutral-400">
-              <span>{visiblePeople.length} matching participants</span>
+              <span>
+                {visiblePeople.length} matching participants
+                {badEmailCount > 0 && (
+                  <span className="text-amber-400"> · {badEmailCount} without a valid email</span>
+                )}
+              </span>
               <button
                 type="button"
                 onClick={() => {

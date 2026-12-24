@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getPublicTeamSafe } from "@/lib/server/public-team";
+import { getPublicAdvisorsSafe, getPublicTeamSafe } from "@/lib/server/public-team";
 import TeamClient from "./TeamClient";
 
 export const metadata = {
@@ -10,8 +10,8 @@ export const metadata = {
 };
 
 async function TeamContent() {
-  const members = await getPublicTeamSafe();
-  return <TeamClient members={members} />;
+  const [members, advisors] = await Promise.all([getPublicTeamSafe(), getPublicAdvisorsSafe()]);
+  return <TeamClient members={members} advisors={advisors} />;
 }
 
 export default function TeamPage() {

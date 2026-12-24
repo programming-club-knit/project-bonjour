@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   CalendarDays,
@@ -96,7 +96,6 @@ interface DashboardSidebarProps {
 
 export default function DashboardSidebar({ role, expanded, onToggle }: DashboardSidebarProps) {
   const activeTab = getTabFromPath(usePathname());
-  const router = useRouter();
 
   // Clears the session cookie on the server, then leaves the dashboard.
   const handleLogout = async () => {
@@ -104,8 +103,8 @@ export default function DashboardSidebar({ role, expanded, onToggle }: Dashboard
       await fetch("/api/auth/logout", { method: "POST" });
       setSessionUser(null); // so the navbar goes back to "Sign in"
     } finally {
-      router.replace("/login");
-      router.refresh();
+      // A full page load, so nothing this person typed or opened is left for the next one.
+      window.location.replace("/login");
     }
   };
   const visibleTabs = getVisibleTabs(role);

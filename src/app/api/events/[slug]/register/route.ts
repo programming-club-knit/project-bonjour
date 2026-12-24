@@ -17,7 +17,7 @@ import {
 import { interpolateTemplate } from "@/lib/certificates/types";
 import { getMailTemplates, getResolvedMailConfig } from "@/lib/server/mail-config";
 import { getMailerStatus, sendMail } from "@/lib/server/mailer";
-import { EmailLog } from "@/models/EmailLog";
+import { logDelivery } from "@/lib/server/email-log";
 import { Event } from "@/models/Event";
 import { EventRegistration } from "@/models/EventRegistration";
 
@@ -261,6 +261,15 @@ export async function POST(request: Request, { params }: Context) {
             };
             const subject = interpolateTemplate(templates.registrationSubject, data).trim();
             const body = interpolateTemplate(templates.registrationBody, data).trim();
+            const log = {
+              eventId: event._id.toString(),
+              registrationId: registration._id.toString(),
+              emailType: "registration" as const,
+              email: r.email,
+              name: r.name,
+              subject,
+              body,
+            };
             try {
               await sendMail({
                 to: r.email,
@@ -268,27 +277,10 @@ export async function POST(request: Request, { params }: Context) {
                 subject: subject || `Registration Confirmed: ${event.title}`,
                 text: body,
               });
-              await EmailLog.create({
-                eventId: event._id,
-                registrationId: registration._id,
-                emailType: "registration",
-                recipientEmail: r.email,
-                recipientName: r.name,
-                status: "sent",
-                sentAt: new Date(),
-              });
+              await logDelivery(log);
             } catch (err) {
               const msg = err instanceof Error ? err.message : "Failed to send confirmation.";
-              await EmailLog.create({
-                eventId: event._id,
-                registrationId: registration._id,
-                emailType: "registration",
-                recipientEmail: r.email,
-                recipientName: r.name,
-                status: "failed",
-                failedAt: new Date(),
-                errorMessage: msg.slice(0, 500),
-              }).catch(() => null);
+              await logDelivery({ ...log, error: msg });
             }
           })
         );

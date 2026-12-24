@@ -16,9 +16,19 @@ const email = z
   .toLowerCase()
   .pipe(z.email("Enter a valid email address"));
 
+// Stored as a 10-digit number like the existing data, so a +91 or leading 0 is dropped.
+const mobile = z
+  .string()
+  .transform((value) => value.replace(/[\s-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, ""))
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"))
+  .transform(Number);
+
+const firstName = z.string().trim().min(1, "First name is required").max(50);
+const lastName = z.string().trim().min(1, "Last name is required").max(50);
+
 export const signupSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required").max(50),
-  lastName: z.string().trim().min(1, "Last name is required").max(50),
+  firstName,
+  lastName,
   // Case is kept, matching existing accounts; uniqueness ignores case.
   username: z
     .string()
@@ -30,13 +40,7 @@ export const signupSchema = z.object({
       "Use only letters, numbers, dots and underscores"
     ),
   email,
-  // Stored as a 10-digit number like the existing data, so a +91 or leading 0
-  // is dropped.
-  mobile: z
-    .string()
-    .transform((value) => value.replace(/[\s-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, ""))
-    .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"))
-    .transform(Number),
+  mobile,
   batch: z.number().int().min(2000).max(2100).nullish(),
   password,
 });
@@ -46,6 +50,16 @@ export const loginSchema = z.object({
   // No length rules here: a wrong password should look the same as any other.
   password: z.string().min(1, "Password is required"),
   remember: z.boolean().optional(),
+});
+
+/** My Profile. The current password is needed to change the email or the password. */
+export const profileSchema = z.object({
+  firstName,
+  lastName,
+  email,
+  mobile,
+  currentPassword: z.string().default(""),
+  newPassword: z.union([z.literal(""), password]).default(""),
 });
 
 /** First error message per field, for showing next to inputs. */

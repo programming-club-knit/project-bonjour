@@ -22,15 +22,17 @@ function ProjectsRoute() {
 
   const query = new URLSearchParams({ page: String(page) });
   if (q) query.set("q", q);
-  const { data, error, loading, refreshing, reload } = useApi<ProjectsResponse>(
+  const { data, isPrevious, error, loading, refreshing, reload } = useApi<ProjectsResponse>(
     `/api/admin/projects?${query}`
   );
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // The server clamps a page past the end; keep the URL in step.
+  // The server clamps a page past the end; keep the URL in step. Only once this page's
+  // own answer is in: until then `data` is the page being left, and following it would
+  // undo the click.
   useEffect(() => {
-    if (data && data.page !== page) setQuery({ page: data.page });
-  }, [data, page, setQuery]);
+    if (data && !isPrevious && data.page !== page) setQuery({ page: data.page });
+  }, [data, isPrevious, page, setQuery]);
 
   const handleSave = async (input: ProjectInput, id?: string) => {
     try {

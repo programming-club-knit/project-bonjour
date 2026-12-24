@@ -50,12 +50,18 @@ export function fetchInto(url: string): Promise<void> {
   return request;
 }
 
-/** Forgets everything, for example when someone signs in or out. */
+/**
+ * Forgets everything, for example when someone signs in or out. Anything on screen is
+ * asked for again, or it would sit on "Loading…".
+ */
 export function clearApiCache() {
   const urls = [...entries.keys()];
   entries.clear();
   lastGood.clear();
-  urls.forEach(notify);
+  urls.forEach((url) => {
+    notify(url);
+    if (listeners.get(url)?.size) void fetchInto(url);
+  });
 }
 
 export function useApi<T>(url: string) {
@@ -84,6 +90,8 @@ export function useApi<T>(url: string) {
   const data = (entry.data ?? lastGood.get(family(url))) as T | undefined;
   return {
     data,
+    /** The data belongs to an earlier page, search or filter; this URL's answer isn't in yet. */
+    isPrevious: entry.data === undefined && data !== undefined,
     error: entry.error,
     /** Nothing to show yet. */
     loading: data === undefined && !entry.error,

@@ -15,7 +15,7 @@ import PillTabs from "@/components/dashboard/PillTabs";
 import { ErrorBanner, LoadingBlock } from "@/components/dashboard/ListStates";
 import Dropdown from "@/components/ui/dropdown";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
-import { api, errorMessage } from "@/lib/api-client";
+import { api, detailedErrorMessage, errorMessage } from "@/lib/api-client";
 import { renderPdfFirstPagePreview, warmPdfPreview } from "@/lib/certificates/pdf-preview";
 import { renderCertificatePdf } from "@/lib/certificates/render";
 import {
@@ -147,25 +147,20 @@ export default function CertificateStudio({
     setLoadingPdf(!cachedBytes);
   }, []);
 
-  const refreshParticipants = useCallback(async () => {
-    if (!eventId) {
-      setParticipants([]);
-      setCustomFieldKeys([]);
-      return;
-    }
+  // After mailing: marks who got theirs, and keeps the current selection. People added by
+  // hand or CSV aren't in the database, so they're marked here.
+  const handleMailed = useCallback(async (sentIds: string[]) => {
+    const sent = new Set(sentIds);
+    const mailedAt = new Date().toISOString();
+    setCustomParticipants((prev) =>
+      prev.map((p) => (sent.has(p.id) ? { ...p, alreadyMailed: true, mailedAt } : p))
+    );
+    if (!eventId) return;
     try {
       const res = await api<ParticipantsResponse>(
         `/api/admin/certificates/participants?eventId=${eventId}`
       );
       setParticipants(res.participants);
-      setCustomFieldKeys(res.customFieldKeys);
-      setEventMeta({
-        ...res.eventMeta,
-        issueDate: ISSUE_DATE_FMT.format(new Date()),
-      });
-      const attended = res.participants.filter((p) => p.attended);
-      const initial = attended.length > 0 ? attended : res.participants;
-      setSelectedParticipantIds(new Set(initial.map((p) => p.id)));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -271,7 +266,20 @@ export default function CertificateStudio({
     };
   }, [activeTemplateId, activeFontKeysSignature]);
 
+  /** Unsaved layout changes would be lost by what comes next: ask first. */
+  const okToLeave = () =>
+    !dirty || window.confirm("This template has unsaved changes. Leave without saving them?");
+
+  // The same warning when closing or reloading the tab.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const handleUploadNewPdf = async (file: File) => {
+    if (!okToLeave()) return;
     setError(null);
     setUploading(true);
     try {
@@ -342,7 +350,7 @@ export default function CertificateStudio({
           method: "PATCH",
           body: JSON.stringify({
             name: templateName.trim() || activeTemplate.name,
-            fields,
+            fields: fields.map((f) => ({ ...f, label: f.label.trim() || "Text" })),
             emailSubject,
             emailBody,
           }),
@@ -356,7 +364,7 @@ export default function CertificateStudio({
       setTimeout(() => setSavedFlash(false), 2000);
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      setError(detailedErrorMessage(e));
       return false;
     } finally {
       setSaving(false);
@@ -430,6 +438,8 @@ export default function CertificateStudio({
             : f
         )
       );
+      // The saved layout still names the removed font, so it needs saving again.
+      if (fields.some((f) => f.fontFamily === `custom:${fontKey}`)) setDirty(true);
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -656,7 +666,7 @@ export default function CertificateStudio({
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#111113] p-4">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           {events.length > 0 && (
-            <EventSelect events={events} value={eventId} onChange={onChangeEvent} />
+            <EventSelect events={events} value={eventId} onChange={(id) => okToLeave() && onChangeEvent(id)} />
           )}
 
           {templates.length > 0 && (
@@ -666,6 +676,7 @@ export default function CertificateStudio({
                 aria-label="Certificate template"
                 value={selectedTemplateId}
                 onChange={(nextId) => {
+                  if (nextId === selectedTemplateId || !okToLeave()) return;
                   const found = templates.find((t) => t.id === nextId) ?? null;
                   applyTemplateSelection(found);
                 }}
@@ -952,10 +963,10 @@ export default function CertificateStudio({
             setDirty(true);
           }}
           onSaveEmailCopy={async () => {
-            await handleSaveTemplate();
+            if (!(await handleSaveTemplate())) throw new Error("Couldn't save the email. See the message above.");
           }}
           defaultTestEmail={currentUser.email}
-          onRefreshParticipants={refreshParticipants}
+          onMailed={handleMailed}
         />
       )}
 

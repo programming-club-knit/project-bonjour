@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useResetOnLeave } from "@/components/dashboard/useResetOnLeave";
 import { ArrowLeft, Check, ExternalLink, Loader2, MessageSquareWarning, Pencil } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -33,6 +34,11 @@ function changedFields(next: BlogFields, live: BlogFields) {
 
 /** A reviewer's view of one post: read it as readers will, then approve it or send it back. */
 export default function BlogReview({ postId }: { postId: string }) {
+  const { resetKey, finish } = useResetOnLeave();
+  return <ReviewScreen key={resetKey} postId={postId} onFinished={finish} />;
+}
+
+function ReviewScreen({ postId, onFinished }: { postId: string; onFinished: () => void }) {
   const router = useRouter();
   const [post, setPost] = useState<BlogDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -60,8 +66,10 @@ export default function BlogReview({ postId }: { postId: string }) {
         method: "POST",
         body: JSON.stringify({ action, note: action === "reject" ? note : undefined }),
       });
-      if (leave) router.push(BACK);
-      else {
+      if (leave) {
+        onFinished();
+        router.push(BACK);
+      } else {
         setPost(res.blog);
         setVersion("proposed");
       }

@@ -27,6 +27,7 @@ import Dropdown from "@/components/ui/dropdown";
 import Markdown from "@/components/blog/Markdown";
 import { ErrorBanner, ErrorBlock, LoadingBlock } from "@/components/dashboard/ListStates";
 import { Field, FieldError, inputClass } from "@/components/dashboard/event-form/FormParts";
+import { useResetOnLeave } from "@/components/dashboard/useResetOnLeave";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { ApiError, api, detailedErrorMessage, errorMessage } from "@/lib/api-client";
 import { uploadImage } from "@/lib/upload-client";
@@ -91,6 +92,11 @@ function clearLocalDraft() {
 
 /** The write / edit screen. Pass `postId` to edit. */
 export default function BlogEditor({ postId }: { postId?: string }) {
+  const { resetKey, finish } = useResetOnLeave();
+  return <EditorScreen key={resetKey} postId={postId} onFinished={finish} />;
+}
+
+function EditorScreen({ postId, onFinished }: { postId?: string; onFinished: () => void }) {
   const isClient = useIsClient();
   const [detail, setDetail] = useState<BlogDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -124,7 +130,7 @@ export default function BlogEditor({ postId }: { postId?: string }) {
           ) : !isClient || (postId && !detail) ? (
             <LoadingBlock label={postId ? "Loading post…" : "Loading editor…"} />
           ) : (
-            <EditorForm key={detail?.id ?? "new"} detail={detail} onDetail={setDetail} />
+            <EditorForm key={detail?.id ?? "new"} detail={detail} onDetail={setDetail} onFinished={onFinished} />
           )}
         </div>
       </main>
@@ -138,9 +144,12 @@ export default function BlogEditor({ postId }: { postId?: string }) {
 function EditorForm({
   detail,
   onDetail,
+  onFinished,
 }: {
   detail: BlogDetail | null;
   onDetail: (detail: BlogDetail) => void;
+  /** Called when the post is saved and the page is about to be left. */
+  onFinished: () => void;
 }) {
   const router = useRouter();
   const { currentUser } = useAdminDashboard();
@@ -194,15 +203,21 @@ function EditorForm({
   const problems = useMemo(() => submitProblems(v), [v]);
   const words = countWords(v.content);
 
+  // A new post that was saved but then couldn't be submitted. Trying again updates it
+  // instead of creating a second copy.
+  const createdId = useRef<string | null>(null);
+
   /** Saves the post and returns it. A new post is created; an existing one is updated. */
   const persist = async (): Promise<BlogDetail> => {
     const body = JSON.stringify(v);
-    if (!detail) {
+    const id = detail?.id ?? createdId.current;
+    if (!id) {
       const res = await api<{ blog: BlogDetail }>("/api/blogs/mine", { method: "POST", body });
+      createdId.current = res.blog.id;
       clearLocalDraft();
       return res.blog;
     }
-    const res = await api<{ blog: BlogDetail }>(`/api/blogs/mine/${detail.id}`, { method: "PATCH", body });
+    const res = await api<{ blog: BlogDetail }>(`/api/blogs/mine/${id}`, { method: "PATCH", body });
     return res.blog;
   };
 
@@ -225,6 +240,8 @@ function EditorForm({
       if (!detail) {
         // Now it has an address of its own.
         setBaseline(JSON.stringify(v));
+        clearLocalDraft();
+        onFinished();
         router.replace(`/dashboard/blog/${blog.id}/edit`);
         return;
       }
@@ -247,8 +264,10 @@ function EditorForm({
     setFieldErrors({});
     try {
       const blog = await persist();
-      await api(`/api/blogs/mine/${blog.id}/submit`, { method: "POST" });
       setBaseline(JSON.stringify(v));
+      await api(`/api/blogs/mine/${blog.id}/submit`, { method: "POST" });
+      if (!detail) clearLocalDraft();
+      onFinished();
       router.push(BACK);
     } catch (e) {
       fail(e);
@@ -276,6 +295,9 @@ function EditorForm({
     setError(null);
     try {
       const res = await api<{ blog: BlogDetail }>(`/api/blogs/mine/${detail.id}/revision`, { method: "DELETE" });
+      // Back to the published text, not the edit that was just thrown away.
+      setV(res.blog.fields);
+      setBaseline(JSON.stringify(res.blog.fields));
       onDetail(res.blog);
     } catch (e) {
       fail(e);

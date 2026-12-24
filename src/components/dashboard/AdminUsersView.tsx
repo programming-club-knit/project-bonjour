@@ -14,7 +14,7 @@ import PillTabs from "@/components/dashboard/PillTabs";
 import Pagination from "@/components/dashboard/Pagination";
 import type { PageInfo } from "@/lib/types/admin";
 
-export const USER_STATUS_FILTERS = ["All", "Pending", "Approved"] as const;
+export const USER_STATUS_FILTERS = ["All", "Pending", "Approved", "Denied"] as const;
 export type UserStatusFilter = (typeof USER_STATUS_FILTERS)[number];
 
 export interface UsersPageInfo extends PageInfo {
@@ -116,18 +116,28 @@ export default function AdminUsersView({
   const patch = (id: string, change: Partial<Edits>) =>
     setEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...change } }));
 
-  const handleSave = async (u: AdminUser) => {
-    const ok = await track(u.id, () => onSave(u.id, current(u)));
-    if (!ok) return; // keep the edits so nothing typed is lost
+  const clearEdits = (id: string) =>
     setEdits((prev) => {
       const next = { ...prev };
-      delete next[u.id];
+      delete next[id];
       return next;
     });
+
+  const handleSave = async (u: AdminUser) => {
+    const ok = await track(u.id, () => onSave(u.id, current(u)));
+    if (ok) clearEdits(u.id); // otherwise keep them so nothing typed is lost
   };
 
   const handleApprove = (u: AdminUser) => {
-    if (window.confirm("Approve this user?")) track(u.id, () => onApprove(u.id));
+    if (!window.confirm("Approve this user?")) return;
+    // These rows have no Save button, so a role, batch or post picked first is saved too.
+    if (edits[u.id]) {
+      void track(u.id, async () => {
+        if (!(await onSave(u.id, current(u)))) return false;
+        clearEdits(u.id);
+        return onApprove(u.id);
+      });
+    } else void track(u.id, () => onApprove(u.id));
   };
 
   const handleDeny = (u: AdminUser) => {
@@ -222,7 +232,7 @@ export default function AdminUsersView({
                     value.role !== u.role ||
                     value.batch !== u.batch ||
                     value.post !== u.post;
-                  const isPending = u.status === "pending";
+                  const needsApproval = u.status !== "approved";
                   const isSelf = u.id === currentUserId;
                   const isBusy = busy.has(u.id);
 
@@ -293,7 +303,7 @@ export default function AdminUsersView({
                       </td>
                       <td className="py-3.5 pl-4">
                         <div className="flex items-center justify-center gap-2">
-                          {isPending ? (
+                          {needsApproval ? (
                             <>
                               <button
                                 type="button"
@@ -305,11 +315,11 @@ export default function AdminUsersView({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeny(u)}
+                                onClick={() => (u.status === "denied" ? handleDelete(u) : handleDeny(u))}
                                 disabled={isBusy}
                                 className="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 text-xs font-medium transition-colors cursor-pointer"
                               >
-                                Deny
+                                {u.status === "denied" ? "Delete" : "Deny"}
                               </button>
                             </>
                           ) : (

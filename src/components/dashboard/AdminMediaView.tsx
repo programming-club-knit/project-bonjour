@@ -1,26 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { ImageIcon, Trash2, Upload, X } from "lucide-react";
-import { MediaItem } from "@/lib/dashboard";
+import Image from "@/components/ui/cloud-image";
+import { ImageIcon, Loader2, Trash2, Upload, X } from "lucide-react";
+import Pagination from "@/components/dashboard/Pagination";
+import { FieldError } from "@/components/dashboard/event-form/FormParts";
+import { MAX_IMAGE_MB } from "@/lib/upload-client";
+import type { MediaItem, PageInfo } from "@/lib/types/admin";
 import StaggerList from "@/components/motion/StaggerList";
 
 interface AdminMediaViewProps {
   media: MediaItem[];
+  pageInfo: PageInfo;
+  loading: boolean;
   canManage: boolean;
-  onAdd: (item: Omit<MediaItem, "id" | "uploadedAt">) => void;
-  onDelete: (id: string) => void;
+  /** Uploads and saves; resolves to an error message, or null when it worked. */
+  onAdd: (file: File, title: string, description: string) => Promise<string | null>;
+  onDelete: (item: MediaItem) => void;
+  onPageChange: (page: number) => void;
 }
+
+const uploadedOn = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
 
 const inputClass =
   "w-full px-3.5 py-2.5 bg-[#18181b] border border-white/10 rounded-xl text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/30";
 
 export default function AdminMediaView({
   media,
+  pageInfo,
+  loading,
   canManage,
   onAdd,
   onDelete,
+  onPageChange,
 }: AdminMediaViewProps) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -29,10 +42,12 @@ export default function AdminMediaView({
   const [description, setDescription] = useState("");
   const [lightbox, setLightbox] = useState<MediaItem | null>(null);
 
-  const resetUpload = (keepPreview: boolean) => {
-    // On submit the preview URL is handed to the new media item, so only
-    // revoke it when the upload is cancelled.
-    if (previewUrl && !keepPreview) URL.revokeObjectURL(previewUrl);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const resetUpload = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setUploadError(null);
     setUploadOpen(false);
     setFile(null);
     setPreviewUrl(null);
@@ -42,29 +57,32 @@ export default function AdminMediaView({
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
+    e.target.value = ""; // lets the same file be chosen again
     if (!picked) return;
+    setUploadError(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(picked);
     setPreviewUrl(URL.createObjectURL(picked));
     if (!title) setTitle(picked.name.replace(/\.[^.]+$/, ""));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !previewUrl || !title.trim()) return;
-    onAdd({
-      title: title.trim(),
-      description: description.trim(),
-      src: previewUrl,
-    });
-    resetUpload(true);
+    if (!file || !title.trim() || uploading) return;
+    setUploading(true);
+    setUploadError(null);
+    const failure = await onAdd(file, title.trim(), description.trim());
+    setUploading(false);
+    if (failure) setUploadError(failure); // the form stays open with everything typed
+    else resetUpload();
   };
 
   return (
+    <>
     <StaggerList className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs text-neutral-400">
-          {media.length} {media.length === 1 ? "item" : "items"} in the library
+          {pageInfo.total} {pageInfo.total === 1 ? "item" : "items"} in the library
         </p>
         {canManage && (
           <button
@@ -79,7 +97,12 @@ export default function AdminMediaView({
       </div>
 
       {media.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div
+          aria-busy={loading}
+          className={`grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 transition-opacity ${
+            loading ? "opacity-60" : ""
+          }`}
+        >
           {media.map((item) => (
             <div
               key={item.id}
@@ -92,10 +115,9 @@ export default function AdminMediaView({
                 aria-label={`Preview ${item.title}`}
               >
                 <Image
-                  src={item.src}
+                  src={item.imageUrl}
                   alt={item.title}
                   fill
-                  unoptimized={item.src.startsWith("blob:")}
                   sizes="(min-width: 1280px) 25vw, (min-width: 640px) 40vw, 100vw"
                   className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
@@ -112,13 +134,14 @@ export default function AdminMediaView({
                     </p>
                   )}
                   <p className="text-[11px] text-neutral-500 font-mono mt-2">
-                    {item.uploadedAt}
+                    {uploadedOn(item.createdAt)}
                   </p>
                 </div>
                 {canManage && (
                   <button
                     type="button"
-                    onClick={() => onDelete(item.id)}
+                    onClick={() => onDelete(item)}
+                    aria-label={`Delete ${item.title}`}
                     title="Delete media"
                     className="p-1.5 text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer shrink-0"
                   >
@@ -134,16 +157,20 @@ export default function AdminMediaView({
           <ImageIcon className="w-8 h-8 text-neutral-600 mx-auto mb-2" />
           <p className="text-sm font-semibold text-white">No media yet</p>
           <p className="text-xs text-neutral-400 mt-1">
-            Upload photos from your events to build the gallery.
+            {canManage ? "Upload photos from your events to start the library." : "Photos from events will show here."}
           </p>
         </div>
       )}
+
+      <Pagination info={pageInfo} onPageChange={onPageChange} loading={loading} noun={["item", "items"]} />
+    </StaggerList>
 
       {/* Upload modal */}
       {uploadOpen && (
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Upload media"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
         >
           <form
@@ -152,7 +179,8 @@ export default function AdminMediaView({
           >
             <button
               type="button"
-              onClick={() => resetUpload(false)}
+              onClick={resetUpload}
+              disabled={uploading}
               className="absolute top-5 right-5 text-neutral-400 hover:text-white cursor-pointer"
               aria-label="Close upload dialog"
             >
@@ -176,12 +204,16 @@ export default function AdminMediaView({
                 <>
                   <Upload className="w-5 h-5 mb-2" />
                   <span>Click to choose an image</span>
+                  <span className="mt-1 text-[11px] text-neutral-500">
+                    JPG, PNG, WebP or GIF, up to {MAX_IMAGE_MB} MB
+                  </span>
                 </>
               )}
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 onChange={handleFile}
+                disabled={uploading}
                 className="sr-only"
               />
             </label>
@@ -190,6 +222,8 @@ export default function AdminMediaView({
               type="text"
               required
               placeholder="Title"
+              aria-label="Title"
+              maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className={inputClass}
@@ -197,25 +231,31 @@ export default function AdminMediaView({
             <textarea
               rows={3}
               placeholder="Description (optional)"
+              aria-label="Description"
+              maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={`${inputClass} resize-none`}
             />
 
+            {uploadError && <FieldError message={uploadError} />}
+
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => resetUpload(false)}
+                onClick={resetUpload}
+                disabled={uploading}
                 className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-medium transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={!file || !title.trim()}
-                className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={!file || !title.trim() || uploading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                Upload
+                {uploading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {uploading ? "Uploading…" : "Upload"}
               </button>
             </div>
           </form>
@@ -227,6 +267,7 @@ export default function AdminMediaView({
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={lightbox.title}
           onClick={() => setLightbox(null)}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-200"
         >
@@ -244,10 +285,9 @@ export default function AdminMediaView({
           >
             <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-neutral-900">
               <Image
-                src={lightbox.src}
+                src={lightbox.imageUrl}
                 alt={lightbox.title}
                 fill
-                unoptimized={lightbox.src.startsWith("blob:")}
                 sizes="768px"
                 className="object-contain"
               />
@@ -259,6 +299,6 @@ export default function AdminMediaView({
           </div>
         </div>
       )}
-    </StaggerList>
+    </>
   );
 }

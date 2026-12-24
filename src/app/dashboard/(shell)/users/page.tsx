@@ -1,7 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
 import AdminUsersView, {
   USER_STATUS_FILTERS,
@@ -9,7 +8,10 @@ import AdminUsersView, {
   type UsersPageInfo,
 } from "@/components/dashboard/AdminUsersView";
 import type { AdminUser } from "@/lib/dashboard";
-import { api } from "@/lib/api-client";
+import { LoadingBlock } from "@/components/dashboard/ListStates";
+import { useDebouncedSearch } from "@/components/dashboard/useDebouncedSearch";
+import { useUrlQuery } from "@/components/dashboard/useUrlQuery";
+import { api, detailedErrorMessage } from "@/lib/api-client";
 
 type Edits = Pick<AdminUser, "role" | "batch" | "post">;
 
@@ -19,13 +21,10 @@ interface UsersResponse extends UsersPageInfo {
 }
 
 function UsersRoute() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { params, page, setQuery } = useUrlQuery();
 
   // Page, search and filter live in the URL (?page=2&q=abhay&status=pending)
   // so a refresh or the back button keeps your place.
-  const page = Math.max(1, Number(params.get("page")) || 1);
   const q = params.get("q") ?? "";
   const statusParam = params.get("status");
   const statusFilter: UserStatusFilter =
@@ -37,25 +36,14 @@ function UsersRoute() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   // What's in the search box; written to the URL after a short pause.
-  const [searchInput, setSearchInput] = useState(q);
-
-  const setQuery = useCallback(
-    (changes: Record<string, string | number | null>) => {
-      const next = new URLSearchParams(params.toString());
-      for (const [key, value] of Object.entries(changes)) {
-        if (value === null || value === "" || (key === "page" && value === 1)) {
-          next.delete(key);
-        } else {
-          next.set(key, String(value));
-        }
-      }
-      const query = next.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    },
-    [params, pathname, router]
+  const [searchInput, setSearchInput] = useDebouncedSearch(q, (value) =>
+    setQuery({ q: value, page: null })
   );
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    // Only the newest request counts; a slow older one mustn't replace its rows.
+    const request = ++latest.current;
     setLoading(true);
     setLoadError(null);
     const query = new URLSearchParams({ page: String(page) });
@@ -63,13 +51,14 @@ function UsersRoute() {
     if (statusFilter !== "All") query.set("status", statusFilter.toLowerCase());
     try {
       const result = await api<UsersResponse>(`/api/admin/users?${query}`);
+      if (request !== latest.current) return;
       setData(result);
       // The server clamps an out-of-range page; keep the URL in step.
       if (result.page !== page) setQuery({ page: result.page });
     } catch (error) {
-      setLoadError((error as Error).message);
+      if (request === latest.current) setLoadError((error as Error).message);
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [page, q, statusFilter, setQuery]);
 
@@ -85,16 +74,6 @@ function UsersRoute() {
       .catch(() => {}); // the toggle just shows the default; the list matters more
   }, []);
 
-  // Debounce typing, and go back to page 1 for a new search.
-  useEffect(() => {
-    if (searchInput.trim() === q) return;
-    const timer = setTimeout(
-      () => setQuery({ q: searchInput.trim(), page: null }),
-      300
-    );
-    return () => clearTimeout(timer);
-  }, [searchInput, q, setQuery]);
-
   // Runs a mutation, then refetches so counts and paging stay correct (for
   // example, approving someone while filtered to Pending removes their row).
   const run = async (action: () => Promise<unknown>, refetch = true) => {
@@ -104,7 +83,7 @@ function UsersRoute() {
       if (refetch) await load();
       return true;
     } catch (error) {
-      setActionError((error as Error).message);
+      setActionError(detailedErrorMessage(error));
       return false;
     }
   };
@@ -211,7 +190,7 @@ function UsersRoute() {
 export default function UsersPage() {
   // useSearchParams needs a Suspense boundary.
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingBlock label="Loading users…" />}>
       <UsersRoute />
     </Suspense>
   );

@@ -39,6 +39,14 @@ function subscribe(listener: () => void) {
 export function setSessionUser(user: SessionUser | null) {
   // Cached dashboard data belongs to whoever was signed in before.
   if (user?.id !== current?.id) clearApiCache();
+  updateSessionUser(user);
+}
+
+/**
+ * The same person as before, with newer details (or now known for the first time), so
+ * what's cached for them stays.
+ */
+export function updateSessionUser(user: SessionUser | null) {
   current = user;
   checkedAt = Date.now();
   listeners.forEach((listener) => listener());
@@ -61,7 +69,8 @@ async function ask() {
     const res = await fetch("/api/auth/me", { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
-      setSessionUser(data.user ?? null);
+      if (current === undefined) updateSessionUser(data.user ?? null);
+      else setSessionUser(data.user ?? null);
     } else if (res.status === 401 || current === undefined) {
       setSessionUser(null);
     }

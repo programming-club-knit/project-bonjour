@@ -1,11 +1,12 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { connectDB } from "@/lib/db";
-import { displayPost, postRank, type PublicTeamMember } from "@/lib/team";
+import { displayPost, postRank, type PublicAdvisor, type PublicTeamMember } from "@/lib/team";
+import { FacultyAdvisor } from "@/models/FacultyAdvisor";
 import { Profile } from "@/models/Profile";
 import { User } from "@/models/User";
 
-/** Cache tag for the Team page. Expire it whenever a user's account changes. */
+/** Cache tag for the Team page. Expire it whenever an account or advisor changes. */
 export const TEAM_TAG = "team";
 
 /** Only http(s) links and site-relative paths are used as photos. */
@@ -60,6 +61,35 @@ export async function getPublicTeamSafe(): Promise<PublicTeamMember[]> {
     return await getPublicTeam();
   } catch (error) {
     console.error("Loading the team failed:", error);
+    return [];
+  }
+}
+
+/** Faculty advisors, in the order set on the dashboard. */
+export async function getPublicAdvisors(): Promise<PublicAdvisor[]> {
+  "use cache";
+  cacheTag(TEAM_TAG);
+  cacheLife("hours");
+
+  await connectDB();
+  const advisors = await FacultyAdvisor.find({}, "name role imageUrl profileUrl")
+    .sort({ order: 1, name: 1 })
+    .lean();
+  return advisors.map((a) => ({
+    id: a._id.toString(),
+    name: a.name,
+    role: a.role,
+    image: safeImage(a.imageUrl),
+    profileUrl: /^https?:\/\/\S+$/i.test(a.profileUrl ?? "") ? a.profileUrl! : "",
+  }));
+}
+
+/** Like getPublicAdvisors, but a database failure gives an empty list. */
+export async function getPublicAdvisorsSafe(): Promise<PublicAdvisor[]> {
+  try {
+    return await getPublicAdvisors();
+  } catch (error) {
+    console.error("Loading advisors failed:", error);
     return [];
   }
 }

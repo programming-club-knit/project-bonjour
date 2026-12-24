@@ -11,12 +11,12 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import type { PublicTeamMember } from "@/lib/team";
+import type { PublicAdvisor, PublicTeamMember } from "@/lib/team";
 import { AnimatePresence, motion } from "motion/react";
 import Reveal from "@/components/motion/Reveal";
 
-/** A member's photo, or their initials when they have none or it won't load. */
-function MemberPhoto({ member }: { member: PublicTeamMember }) {
+/** A member's or advisor's photo, or their initials when they have none or it won't load. */
+function MemberPhoto({ member }: { member: Pick<PublicTeamMember, "name" | "image"> }) {
   // Photo links can expire (LinkedIn's do), so a failed one falls back too.
   const [failed, setFailed] = useState(false);
   const initials = member.name
@@ -53,7 +53,13 @@ function MemberPhoto({ member }: { member: PublicTeamMember }) {
   );
 }
 
-export default function TeamClient({ members: allMembers }: { members: PublicTeamMember[] }) {
+export default function TeamClient({
+  members: allMembers,
+  advisors,
+}: {
+  members: PublicTeamMember[];
+  advisors: PublicAdvisor[];
+}) {
   // Initial state is COLLAPSED (empty array = all collapsed)
   const [expandedBatches, setExpandedBatches] = useState<string[]>([]);
 
@@ -168,6 +174,43 @@ export default function TeamClient({ members: allMembers }: { members: PublicTea
           </div>
         </Reveal>
       </section>
+
+      {/* FACULTY ADVISORS (managed on the dashboard; hidden while there are none) */}
+      {advisors.length > 0 && (
+        <section aria-labelledby="advisors-title" className="relative z-10 w-full pt-16 px-6 sm:px-10 lg:px-14">
+          <div className="max-w-6xl mx-auto">
+            <h2 id="advisors-title" className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              Faculty Advisors
+            </h2>
+            <ul className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6 sm:gap-8">
+              {advisors.map((advisor) => (
+                <li key={advisor.id} className="group flex flex-col">
+                  <div className="relative w-full aspect-[3/4] bg-neutral-900 overflow-hidden">
+                    <MemberPhoto member={advisor} />
+                  </div>
+                  <div className="mt-3 px-1 text-center">
+                    <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight leading-tight">
+                      {advisor.profileUrl ? (
+                        <a
+                          href={advisor.profileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="hover:underline underline-offset-4"
+                        >
+                          {advisor.name}
+                        </a>
+                      ) : (
+                        advisor.name
+                      )}
+                    </h3>
+                    <p className="mt-1 text-xs text-neutral-400 leading-snug">{advisor.role}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       {/* BATCH-WISE MEMBERS DIRECTORY */}
       <div id="batches" className="relative z-10 w-full py-16 px-6 sm:px-10 lg:px-14">

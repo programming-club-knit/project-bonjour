@@ -37,7 +37,11 @@ interface CachedUser {
   user: SessionUser;
   passwordChangedAt: number | null;
 }
-const cache = new Map<string, CachedUser>();
+// Kept on globalThis because Next bundles pages and API routes separately: a plain
+// module variable would be two caches, and forgetting a user in an API route would
+// leave the pages with the old copy.
+const store = globalThis as unknown as { __ptscUserCache?: Map<string, CachedUser> };
+const cache = (store.__ptscUserCache ??= new Map<string, CachedUser>());
 
 /** Drops a user from the cache, e.g. after their role, approval or password changes. */
 export function forgetCachedUser(id: string) {

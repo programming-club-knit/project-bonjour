@@ -36,7 +36,8 @@ export async function PATCH(request: Request, { params }: Context) {
 
     if ("action" in data) {
       const result = await User.updateOne(
-        { _id: id, status: "pending" },
+        // "denied" too: accounts the old site turned down can still be let in.
+        { _id: id, status: { $in: ["pending", "denied"] } },
         { $set: { status: "approved" } }
       );
       if (result.matchedCount === 0) return notFound("No pending request for this user.");

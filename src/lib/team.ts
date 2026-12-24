@@ -12,6 +12,17 @@ export interface PublicTeamMember {
   image: string;
 }
 
+export interface PublicAdvisor {
+  id: string;
+  name: string;
+  /** e.g. "Head of Department, CSE". */
+  role: string;
+  /** A photo link, or "" when they have none. */
+  image: string;
+  /** Their page on the college site, or "". */
+  profileUrl: string;
+}
+
 /** Most senior first. Anything not listed sorts after these. */
 export const POST_ORDER = [
   "Secretary",

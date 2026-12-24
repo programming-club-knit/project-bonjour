@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import AdminAttendanceView, {
   ATTENDANCE_FILTERS,
   type AttendanceDraft,
@@ -30,7 +30,10 @@ function AttendanceRoute() {
   const filter: AttendanceFilter =
     ATTENDANCE_FILTERS.find((f) => f.toLowerCase() === params.get("status")) ?? "All";
 
-  const [data, setData] = useState<AttendanceResponse | null>(null);
+  const [loaded, setLoaded] = useState<{ eventId: string; result: AttendanceResponse } | null>(null);
+  // Never show one event's people under another event's name.
+  const data = loaded?.eventId === eventId ? loaded.result : null;
+  const latest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -48,6 +51,8 @@ function AttendanceRoute() {
 
   const load = useCallback(async () => {
     if (!eventId) return;
+    // Only the newest request counts; a slow older one mustn't replace its rows.
+    const request = ++latest.current;
     setLoading(true);
     setLoadError(null);
     const query = new URLSearchParams({ page: String(page) });
@@ -57,12 +62,13 @@ function AttendanceRoute() {
       const result = await api<AttendanceResponse>(
         `/api/admin/events/${eventId}/registrations?${query}`
       );
-      setData(result);
+      if (request !== latest.current) return;
+      setLoaded({ eventId, result });
       if (result.page !== page) setQuery({ page: result.page });
     } catch (e) {
-      setLoadError(errorMessage(e));
+      if (request === latest.current) setLoadError(errorMessage(e));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [eventId, page, q, filter, setQuery]);
 

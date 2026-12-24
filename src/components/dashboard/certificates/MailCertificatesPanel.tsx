@@ -27,7 +27,7 @@ import {
   type CertificateField,
   type CertificateParticipant,
 } from "@/lib/certificates/types";
-import type { MailerStatusView } from "@/lib/mail/types";
+import { isEmailAddress, type MailerStatusView } from "@/lib/mail/types";
 
 interface DeliveryResult {
   id: string;
@@ -52,7 +52,8 @@ interface MailCertificatesPanelProps {
   onChangeBody: (v: string) => void;
   onSaveEmailCopy: () => Promise<void>;
   defaultTestEmail: string;
-  onRefreshParticipants: () => Promise<void>;
+  /** Called after a run with the ids that were sent, so they show as mailed. */
+  onMailed: (sentIds: string[]) => Promise<void>;
 }
 
 const PDF_BATCH_SIZE = 5;
@@ -73,7 +74,7 @@ export default function MailCertificatesPanel({
   onChangeBody,
   onSaveEmailCopy,
   defaultTestEmail,
-  onRefreshParticipants,
+  onMailed,
 }: MailCertificatesPanelProps) {
   const [mailerStatus, setMailerStatus] = useState<MailerStatusView | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export default function MailCertificatesPanel({
   const validSelected = useMemo(
     () =>
       selectedParticipants.filter((p) => {
-        if (!p.email || !p.email.includes("@")) return false;
+        if (!isEmailAddress(p.email)) return false;
         if (skipAlreadyMailed && p.alreadyMailed) return false;
         return true;
       }),
@@ -104,10 +105,10 @@ export default function MailCertificatesPanel({
   );
 
   const missingEmailCount = selectedParticipants.filter(
-    (p) => !p.email || !p.email.includes("@")
+    (p) => !isEmailAddress(p.email)
   ).length;
   const skippedMailedCount = skipAlreadyMailed
-    ? selectedParticipants.filter((p) => p.email && p.alreadyMailed).length
+    ? selectedParticipants.filter((p) => isEmailAddress(p.email) && p.alreadyMailed).length
     : 0;
 
   const previewParticipant = validSelected[0] ?? selectedParticipants[0] ?? null;
@@ -301,10 +302,17 @@ export default function MailCertificatesPanel({
         tone: failed === 0 ? "ok" : "err",
         text: `Finished: ${sent} sent${failed ? `, ${failed} failed` : ""}.`,
       });
-      await onRefreshParticipants();
     } catch (e) {
-      setBanner({ tone: "err", text: errorMessage(e) });
+      const sent = allResults.filter((r) => r.status === "sent").length;
+      setBanner({
+        tone: "err",
+        text: `Stopped after ${sent} of ${validSelected.length}: ${errorMessage(e)}`,
+      });
     } finally {
+      // Also after a stop, so trying again skips whoever already got theirs.
+      if (allResults.length > 0) {
+        await onMailed(allResults.filter((r) => r.status === "sent").map((r) => r.id));
+      }
       setSendingBulk(false);
     }
   };
